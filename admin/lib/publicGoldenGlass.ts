@@ -7,7 +7,7 @@ type SnapshotRow = {
   raw_overall: number;
   distinct_reviewers: number;
   refreshed_at: string;
-  locations: { name: string; neighborhood: string | null };
+  locations: { name: string; neighborhood: string | null; address: string | null };
 };
 
 export async function fetchVancouverGoldenGlass() {
@@ -17,7 +17,7 @@ export async function fetchVancouverGoldenGlass() {
   const { data, error } = await supabaseAdmin()
     .from("golden_glass_snapshot")
     .select(
-      "location_id,rank,raw_overall,distinct_reviewers,refreshed_at,locations!inner(name,neighborhood),regions!inner(slug,enabled)"
+      "location_id,rank,raw_overall,distinct_reviewers,refreshed_at,locations!inner(name,neighborhood,address),regions!inner(slug,enabled)"
     )
     .eq("regions.slug", "vancouver")
     .eq("regions.enabled", true)
@@ -31,6 +31,7 @@ export async function fetchVancouverGoldenGlass() {
     rank: row.rank,
     name: row.locations.name,
     neighbourhood: row.locations.neighborhood,
+    address: row.locations.address?.trim() || null,
     score: row.raw_overall,
     reviewers: row.distinct_reviewers,
     refreshedAt: row.refreshed_at,
