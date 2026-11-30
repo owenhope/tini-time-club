@@ -7,7 +7,7 @@ import GooglePlayLink from "@/components/GooglePlayLink";
 import JsonLd from "@/components/JsonLd";
 import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
-import { vancouverMenuChecked, vancouverVenueMenuNotes } from "@/lib/vancouverVenueMenuNotes";
+import { venueMenusChecked, venueMenuNotes } from "@/lib/venueMenuNotes";
 import { createBreadcrumbList, siteShareImage } from "@/lib/seo";
 import { formatRating } from "@/lib/format";
 import { fetchRegionGoldenGlass } from "@/lib/publicGoldenGlass";
@@ -24,9 +24,7 @@ async function getGuide(params: GuideProps["params"]) {
 export async function generateMetadata({ params }: GuideProps): Promise<Metadata> {
   const guide = await getGuide(params);
   const title = `Best Martinis in ${guide.city_name}: Golden Glass Rankings`;
-  const description = guide.slug === "vancouver"
-    ? "Find Vancouver’s member-ranked Martini bars and see official menus, Martini prices, and happy hour times where verified."
-    : `See the Golden Glass Martini rankings for ${guide.city_name}, based on Tini Time Club member reviews. Compare scores, find addresses, and get directions.`;
+  const description = `Find ${guide.city_name}’s member-ranked Martini bars. Compare Golden Glass scores and find addresses, directions, and official menus where available.`;
   const canonical = `https://tinitimeclub.com${cityGuidePath(guide.slug)}`;
   return {
     title: `${title} | Tini Time Club`,
@@ -63,7 +61,6 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
   await connection();
   const guide = await getGuide(params);
   const city = guide.city_name;
-  const hasMenuNotes = guide.slug === "vancouver";
   const campaign = cityGuideCampaign(guide.slug);
   const breadcrumb = {
     "@context": "https://schema.org",
@@ -77,6 +74,7 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
     console.error("Could not load Golden Glass rankings for a published guide.");
     return null;
   });
+  const hasMenuNotes = venues?.some((venue) => venueMenuNotes[venue.id]) ?? false;
   const refreshedAt = venues?.[0]?.refreshedAt;
 
   return (
@@ -116,7 +114,7 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
 
         <div className="mx-auto max-w-5xl px-5 py-10 sm:px-6 sm:py-14">
           <section aria-labelledby="rankings">
-            {hasMenuNotes ? <span id="martini-hours" className="block scroll-mt-8" /> : null}
+            <span id="martini-hours" className="block scroll-mt-8" />
             <h2 id="rankings" className="text-3xl font-black tracking-tight sm:text-4xl">
               {city} Golden Glass rankings
             </h2>
@@ -127,7 +125,7 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
             ) : (
               <ol className="mt-6 grid list-none gap-4 sm:grid-cols-2">
                 {venues.map((venue) => {
-                  const menuNote = hasMenuNotes ? vancouverVenueMenuNotes[venue.id] : undefined;
+                  const menuNote = venueMenuNotes[venue.id];
                   return (
                     <li
                       key={venue.id}
@@ -144,11 +142,11 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
                       {venue.address ? (
                         <p className="mb-4 text-sm leading-6 text-emerald-950/80">{venue.address}</p>
                       ) : null}
-                      {hasMenuNotes ? (
+                      {menuNote && (menuNote.details || menuNote.schedule) ? (
                         <div className="mb-4 rounded-md bg-emerald-950/5 p-3 text-sm leading-6">
-                          <p className="font-bold">{menuNote?.label ?? "Venue menu"}</p>
-                          {menuNote?.schedule ? <p>{menuNote.schedule}</p> : null}
-                          <p>{menuNote?.details ?? "Menu and Martini Hour details not yet verified."}</p>
+                          <p className="font-bold">{menuNote.label}</p>
+                          {menuNote.schedule ? <p>{menuNote.schedule}</p> : null}
+                          {menuNote.details ? <p>{menuNote.details}</p> : null}
                         </div>
                       ) : null}
                       <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
@@ -173,9 +171,9 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
             )}
           </section>
 
-          {hasMenuNotes && venues?.length ? (
+          {hasMenuNotes ? (
             <p className="mt-4 text-sm leading-6 text-emerald-950/80">
-              Official menus checked <time dateTime={vancouverMenuChecked.dateTime}>{vancouverMenuChecked.label}</time>.
+              Official menus checked <time dateTime={venueMenusChecked.dateTime}>{venueMenusChecked.label}</time>.
               Prices are in CAD. Check the venue before going; menus and specials can change.
             </p>
           ) : null}
