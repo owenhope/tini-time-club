@@ -7,6 +7,7 @@ import { siteDescription, siteShareImage, siteTitle } from "@/lib/seo";
 import AdminNavigationProgress from "@/components/AdminNavigationProgress";
 import MetaPixel from "@/components/MetaPixel";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
+import MetricoolTracker from "@/components/MetricoolTracker";
 import "./globals.css";
 
 // Figtree stands in for the wordmark's geometric grotesque; DM Mono for
@@ -106,6 +107,7 @@ export default function RootLayout({
         </Suspense>
         <MetaPixel />
         <GoogleAnalytics />
+        <MetricoolTracker />
       </body>
     </html>
   );
