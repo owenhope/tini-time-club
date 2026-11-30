@@ -12,7 +12,7 @@ import { formatRating } from "@/lib/format";
 import { fetchVancouverGoldenGlass } from "@/lib/publicGoldenGlass";
 
 const title = "Best Martinis in Vancouver: Golden Glass Rankings";
-const description = "See Vancouver’s Golden Glass Martini rankings, based on Tini Time Club member reviews. Compare scores and reviewer counts, then explore each venue.";
+const description = "See Vancouver’s Golden Glass Martini rankings, based on Tini Time Club member reviews. Compare member scores and reviewer counts, find each bar’s address, and get directions.";
 const canonical = "https://tinitimeclub.com/guides/best-martinis-vancouver";
 
 export const metadata: Metadata = {
@@ -33,12 +33,21 @@ const breadcrumb = {
   "@context": "https://schema.org",
   ...createBreadcrumbList([
     { name: "Tini Time Club", url: "https://tinitimeclub.com/" },
+    { name: "Martini Guides", url: "https://tinitimeclub.com/guides" },
     { name: "Best Martinis in Vancouver", url: canonical },
   ]),
 };
 
 const storeButton =
   "inline-flex min-h-12 items-center justify-center rounded-md border border-emerald-950 px-4 py-2 text-center font-bold transition hover:bg-chartreuse focus-visible:outline-2 focus-visible:outline-offset-4";
+
+function directionsUrl(name: string, address: string) {
+  const query = new URLSearchParams({
+    api: "1",
+    destination: `${name}, ${address}`,
+  });
+  return `https://www.google.com/maps/dir/?${query}`;
+}
 
 const snapshotDate = new Intl.DateTimeFormat("en-CA", {
   dateStyle: "long",
@@ -65,7 +74,10 @@ export default async function VancouverMartiniGuidePage() {
         <section className="bg-emerald-950 px-5 py-14 text-white sm:px-6 sm:py-20">
           <div className="mx-auto max-w-5xl">
             <p className="font-mono text-xs font-bold uppercase tracking-widest text-chartreuse">
-              The Vancouver guide
+              <Link href="/guides" className="underline underline-offset-4">
+                Martini Guides
+              </Link>
+              {" / Vancouver"}
             </p>
             <h1 className="mt-4 max-w-3xl text-5xl font-black leading-none tracking-tight sm:text-7xl">
               Best Martinis in Vancouver
@@ -109,12 +121,19 @@ export default async function VancouverMartiniGuidePage() {
                       <strong>{formatRating(venue.score)}/5</strong>
                       {" · "}{venue.reviewers} distinct reviewers
                     </p>
-                    <Link
-                      className="mt-auto self-start text-sm font-bold underline underline-offset-4"
-                      href={`/p/${venue.id}`}
-                    >
-                      View club reviews<span className="sr-only"> for {venue.name}</span>
-                    </Link>
+                    {venue.address ? (
+                      <p className="mb-4 text-sm leading-6 text-emerald-950/80">{venue.address}</p>
+                    ) : null}
+                    <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
+                      <Link className="underline underline-offset-4" href={`/p/${venue.id}`}>
+                        View club reviews<span className="sr-only"> for {venue.name}</span>
+                      </Link>
+                      {venue.address ? (
+                        <a className="underline underline-offset-4" href={directionsUrl(venue.name, venue.address)}>
+                          Get directions<span className="sr-only"> to {venue.name}</span>
+                        </a>
+                      ) : null}
+                    </div>
                   </li>
                 ))}
               </ol>
