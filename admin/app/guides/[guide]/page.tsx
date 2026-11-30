@@ -7,7 +7,7 @@ import GooglePlayLink from "@/components/GooglePlayLink";
 import JsonLd from "@/components/JsonLd";
 import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
-import VancouverMartiniHours from "@/components/VancouverMartiniHours";
+import { vancouverMenuChecked, vancouverVenueMenuNotes } from "@/lib/vancouverVenueMenuNotes";
 import { createBreadcrumbList, siteShareImage } from "@/lib/seo";
 import { formatRating } from "@/lib/format";
 import { fetchRegionGoldenGlass } from "@/lib/publicGoldenGlass";
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: GuideProps): Promise<Metadata
   const guide = await getGuide(params);
   const title = `Best Martinis in ${guide.city_name}: Golden Glass Rankings`;
   const description = guide.slug === "vancouver"
-    ? "Find Vancouver’s member-ranked Martini bars and compare Martini happy hour prices, times, and menus."
+    ? "Find Vancouver’s member-ranked Martini bars and see official menus, Martini prices, and happy hour times where verified."
     : `See the Golden Glass Martini rankings for ${guide.city_name}, based on Tini Time Club member reviews. Compare scores, find addresses, and get directions.`;
   const canonical = `https://tinitimeclub.com${cityGuidePath(guide.slug)}`;
   return {
@@ -63,7 +63,7 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
   await connection();
   const guide = await getGuide(params);
   const city = guide.city_name;
-  const hasMartiniHours = guide.slug === "vancouver";
+  const hasMenuNotes = guide.slug === "vancouver";
   const campaign = cityGuideCampaign(guide.slug);
   const breadcrumb = {
     "@context": "https://schema.org",
@@ -111,16 +111,12 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
                 </time>
               </p>
             ) : null}
-            {hasMartiniHours ? (
-              <a href="#martini-hours" className="mt-5 inline-block font-bold text-chartreuse underline underline-offset-4">
-                Jump to Martini Hours
-              </a>
-            ) : null}
           </div>
         </section>
 
         <div className="mx-auto max-w-5xl px-5 py-10 sm:px-6 sm:py-14">
           <section aria-labelledby="rankings">
+            {hasMenuNotes ? <span id="martini-hours" className="block scroll-mt-8" /> : null}
             <h2 id="rankings" className="text-3xl font-black tracking-tight sm:text-4xl">
               {city} Golden Glass rankings
             </h2>
@@ -130,39 +126,59 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
               <p className="mt-4">No {city} venues currently qualify for Golden Glass.</p>
             ) : (
               <ol className="mt-6 grid list-none gap-4 sm:grid-cols-2">
-                {venues.map((venue) => (
-                  <li
-                    key={venue.id}
-                    className="flex flex-col rounded-lg border border-emerald-950/15 bg-white/55 p-5 sm:p-6"
-                  >
-                    <p className="font-mono text-xs font-bold uppercase tracking-wide text-violet-700">
-                      #{venue.rank}{venue.neighbourhood ? ` · ${venue.neighbourhood}` : ""}
-                    </p>
-                    <h3 className="mt-2 text-2xl font-black tracking-tight">{venue.name}</h3>
-                    <p className="mt-2 mb-4 text-emerald-950/80">
-                      <strong>{formatRating(venue.score)}/5</strong>
-                      {" · "}{venue.reviewers} distinct reviewers
-                    </p>
-                    {venue.address ? (
-                      <p className="mb-4 text-sm leading-6 text-emerald-950/80">{venue.address}</p>
-                    ) : null}
-                    <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
-                      <Link className="underline underline-offset-4" href={`/p/${venue.id}`}>
-                        View club reviews<span className="sr-only"> for {venue.name}</span>
-                      </Link>
+                {venues.map((venue) => {
+                  const menuNote = hasMenuNotes ? vancouverVenueMenuNotes[venue.id] : undefined;
+                  return (
+                    <li
+                      key={venue.id}
+                      className="flex flex-col rounded-lg border border-emerald-950/15 bg-white/55 p-5 sm:p-6"
+                    >
+                      <p className="font-mono text-xs font-bold uppercase tracking-wide text-violet-700">
+                        #{venue.rank}{venue.neighbourhood ? ` · ${venue.neighbourhood}` : ""}
+                      </p>
+                      <h3 className="mt-2 text-2xl font-black tracking-tight">{venue.name}</h3>
+                      <p className="mt-2 mb-4 text-emerald-950/80">
+                        <strong>{formatRating(venue.score)}/5</strong>
+                        {" · "}{venue.reviewers} distinct reviewers
+                      </p>
                       {venue.address ? (
-                        <a className="underline underline-offset-4" href={directionsUrl(venue.name, venue.address)}>
-                          Get directions<span className="sr-only"> to {venue.name}</span>
-                        </a>
+                        <p className="mb-4 text-sm leading-6 text-emerald-950/80">{venue.address}</p>
                       ) : null}
-                    </div>
-                  </li>
-                ))}
+                      {hasMenuNotes ? (
+                        <div className="mb-4 rounded-md bg-emerald-950/5 p-3 text-sm leading-6">
+                          <p className="font-bold">{menuNote?.label ?? "Venue menu"}</p>
+                          {menuNote?.schedule ? <p>{menuNote.schedule}</p> : null}
+                          <p>{menuNote?.details ?? "Menu and Martini Hour details not yet verified."}</p>
+                        </div>
+                      ) : null}
+                      <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
+                        <Link className="underline underline-offset-4" href={`/p/${venue.id}`}>
+                          View club reviews<span className="sr-only"> for {venue.name}</span>
+                        </Link>
+                        {venue.address ? (
+                          <a className="underline underline-offset-4" href={directionsUrl(venue.name, venue.address)}>
+                            Get directions<span className="sr-only"> to {venue.name}</span>
+                          </a>
+                        ) : null}
+                        {menuNote ? (
+                          <a className="underline underline-offset-4" href={menuNote.menu}>
+                            Official menu<span className="sr-only"> for {venue.name}</span>
+                          </a>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
               </ol>
             )}
           </section>
 
-          {hasMartiniHours ? <VancouverMartiniHours /> : null}
+          {hasMenuNotes && venues?.length ? (
+            <p className="mt-4 text-sm leading-6 text-emerald-950/80">
+              Official menus checked <time dateTime={vancouverMenuChecked.dateTime}>{vancouverMenuChecked.label}</time>.
+              Prices are in CAD. Check the venue before going; menus and specials can change.
+            </p>
+          ) : null}
 
           <section aria-labelledby="take-it-with-you" className="mt-10 rounded-lg bg-violet-50 p-6 sm:p-8">
             <h2 id="take-it-with-you" className="text-3xl font-black tracking-tight">Take the next spot with you</h2>
