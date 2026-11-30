@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import JsonLd from "@/components/JsonLd";
 import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
 import { createBreadcrumbList, siteShareImage } from "@/lib/seo";
+import { cityGuidePath, listPublishedMartiniGuides } from "@/lib/publishedMartiniGuides";
 
 const title = "Martini Guides";
 const description =
-  "Find your next Martini with Tini Time Club’s city guides, starting with Vancouver’s Golden Glass rankings based on member reviews.";
+  "Find your next Martini with Tini Time Club’s city guides, with Golden Glass rankings based on member reviews.";
 const canonical = "https://tinitimeclub.com/guides";
 
 export const metadata: Metadata = {
@@ -32,17 +34,9 @@ const breadcrumb = {
   ]),
 };
 
-const guides = [
-  {
-    href: "/guides/best-martinis-vancouver",
-    category: "Vancouver · Golden Glass",
-    title: "Best Martinis in Vancouver",
-    description:
-      "See where club members rate Martinis highest, how many people reviewed each spot, and what to know before choosing your next bar.",
-  },
-];
-
-export default function GuidesPage() {
+export default async function GuidesPage() {
+  await connection();
+  const guides = await listPublishedMartiniGuides();
   return (
     <div className="min-h-screen bg-paper text-emerald-950">
       <PublicHeader tone="cream" />
@@ -68,16 +62,16 @@ export default function GuidesPage() {
           </h2>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2">
             {guides.map((guide) => (
-              <li key={guide.href} className="rounded-lg border border-emerald-950/15 bg-white/55 p-5 sm:p-6">
+              <li key={cityGuidePath(guide.slug)} className="rounded-lg border border-emerald-950/15 bg-white/55 p-5 sm:p-6">
                 <p className="font-mono text-xs font-bold uppercase tracking-wide text-violet-700">
-                  {guide.category}
+                  {guide.city_name} · Golden Glass
                 </p>
                 <h3 className="mt-2 text-2xl font-black tracking-tight">
-                  <Link href={guide.href} className="underline underline-offset-4">
-                    {guide.title}
+                  <Link href={cityGuidePath(guide.slug)} className="underline underline-offset-4">
+                    Best Martinis in {guide.city_name}
                   </Link>
                 </h3>
-                <p className="mt-3 leading-7 text-emerald-950/80">{guide.description}</p>
+                <p className="mt-3 leading-7 text-emerald-950/80">See the member-ranked bars, reviewer counts, and directions.</p>
               </li>
             ))}
           </ul>
