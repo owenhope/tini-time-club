@@ -30,7 +30,7 @@ const privacyJsonLd = {
   url: "https://tinitimeclub.com/privacy",
   description,
   datePublished: "2025-09-10",
-  dateModified: "2026-08-11",
+  dateModified: "2026-11-30",
   author: siteAuthor,
   publisher: siteAuthor,
   breadcrumb: createBreadcrumbList([
@@ -46,7 +46,7 @@ export default function PrivacyPage() {
       <PublicLegalPage
         eyebrow="privacy"
         title="Privacy Policy"
-        effectiveDate="October 3, 2026"
+        effectiveDate="November 30, 2026"
         contactEmail="support@hopemediahouse.com"
         intro="This Privacy Policy explains how Hope Media House Inc. collects, uses, shares, and protects information when you use Tini Time Club and related websites."
         sections={privacySections}
