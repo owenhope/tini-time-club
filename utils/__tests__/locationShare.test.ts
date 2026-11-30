@@ -1,7 +1,13 @@
-import { locationShareText, publicLocationUrl } from "../locationShare";
+import {
+  copyLocationLink,
+  shareLocationViaMessage,
+  shareLocationViaInstagram,
+  locationShareText,
+  publicLocationUrl,
+} from "../locationShare";
 
 jest.mock("react-native", () => ({
-  Alert: {},
+  Alert: { alert: jest.fn() },
   Linking: {},
   Platform: { OS: "ios" },
   Share: {},
@@ -26,4 +32,44 @@ describe("location sharing", () => {
   it("builds the public location preview URL", () => {
     expect(publicLocationUrl("42")).toBe("https://tinitimeclub.com/p/42");
   });
+});
+
+jest.mock("@/services/shareTrackingService", () => ({
+  recordLocationShare: jest.fn(),
+}));
+
+import { recordLocationShare } from "@/services/shareTrackingService";
+import { copyShareText, openShareUrl } from "@/utils/shareDestinations";
+jest.mock("@/utils/shareDestinations", () => ({
+  ...jest.requireActual("@/utils/shareDestinations"),
+  copyShareText: jest.fn(),
+  openShareUrl: jest.fn(),
+}));
+beforeEach(() => jest.clearAllMocks());
+it("records a copied location link", async () => {
+  jest.mocked(copyShareText).mockResolvedValue(true);
+  await copyLocationLink({ id: 42, name: "Dovetail" });
+  expect(recordLocationShare).toHaveBeenCalledWith(42, "copy_link", "copied");
+});
+it("records an unavailable destination without a successful share", async () => {
+  jest.mocked(openShareUrl).mockResolvedValue(false);
+  await shareLocationViaMessage({ id: 42, name: "Dovetail" });
+  expect(recordLocationShare).toHaveBeenCalledWith(
+    42,
+    "message",
+    "unavailable"
+  );
+});
+it("records the Instagram clipboard handoff", async () => {
+  jest.mocked(copyShareText).mockResolvedValue(true);
+  jest.mocked(openShareUrl).mockResolvedValue(true);
+  await shareLocationViaInstagram(
+    { id: 42, name: "Dovetail" },
+    "instagram_story"
+  );
+  expect(recordLocationShare).toHaveBeenCalledWith(
+    42,
+    "instagram_story",
+    "opened_with_clipboard"
+  );
 });

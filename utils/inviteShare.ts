@@ -1,8 +1,9 @@
 import AnalyticService from "@/services/analyticsService";
 import { Platform, Share } from "react-native";
 import type { Profile } from "@/types/types";
-import { TTC_WEB_ORIGIN } from "@/utils/reviewShare";
+import { TTC_WEB_ORIGIN } from "@/utils/shareUrls";
 import { warn } from "@/utils/log";
+import { requestPassportReconciliation } from "@/utils/passport-reconciliation-events";
 import { supabase } from "@/utils/supabase";
 
 type InviteProfile = Pick<Profile, "id" | "username" | "review_count"> | null;
@@ -36,12 +37,17 @@ const logInviteShare = async (
   targetUrl: string
 ) => {
   if (outcome === "shared") void AnalyticService.capture("shared_app");
-  const { error } = await supabase.rpc("log_invite_share", {
-    p_channel: channel,
-    p_outcome: outcome,
-    p_target_url: targetUrl,
-  });
-  if (error) warn("Invite share analytics failed:", error);
+  try {
+    const { error } = await supabase.rpc("log_invite_share", {
+      p_channel: channel,
+      p_outcome: outcome,
+      p_target_url: targetUrl,
+    });
+    if (error) throw error;
+    if (outcome === "shared") requestPassportReconciliation();
+  } catch (error) {
+    warn("Invite share analytics failed:", error);
+  }
 };
 
 export const shareInviteViaSheet = async (profile: InviteProfile) => {

@@ -18,6 +18,8 @@ export const PASSPORT_STAMP_SHAPES = [
   "comments",
   "likes_received",
   "shares",
+  "location_shares",
+  "invites",
   "profile_photo",
   "favorite_location",
   "taste_profile",

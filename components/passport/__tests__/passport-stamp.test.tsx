@@ -54,9 +54,12 @@ describe("PassportStamp", () => {
     expect(renderedLabel(tree)[1].props.children).toBe("PICTURE");
   });
 
-  it("keeps the milestone number on count-based stamps", () => {
-    const tree = renderStamp("locations", "location");
+  it.each(["locations", "shares", "location_shares", "invites"] as const)(
+    "keeps the milestone number on %s stamps",
+    (shape) => {
+      const tree = renderStamp(shape, "share");
 
-    expect(renderedCopy(tree)).toEqual(["+10 pts", 1, expect.any(Array)]);
-  });
+      expect(renderedCopy(tree)).toEqual(["+10 pts", 1, expect.any(Array)]);
+    }
+  );
 });

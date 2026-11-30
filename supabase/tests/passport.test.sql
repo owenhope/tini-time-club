@@ -40,12 +40,12 @@ SELECT function_privs_are('public','get_my_passport_v1',ARRAY[]::text[],'authent
 SELECT function_privs_are('public','reconcile_my_passport_v1',ARRAY[]::text[],'authenticated',ARRAY['EXECUTE'],'Members can reconcile their Passport');
 SELECT ok(NOT has_function_privilege('anon','public.get_my_passport_v1()','EXECUTE'),'Visitors cannot read Passport');
 SELECT ok(NOT has_function_privilege('authenticated','public.passport_progress_v1(uuid)','EXECUTE'),'Clients cannot inspect another member');
-SELECT is((SELECT count(*)::integer FROM public.passport_definitions WHERE series='Community'),15,'Only three five-tier community series ship');
+SELECT is((SELECT count(*)::integer FROM public.passport_definitions WHERE series='Community'),21,'Community includes review shares, location shares, and a one-time invite');
 SELECT is((SELECT count(*)::integer FROM public.passport_definitions WHERE metric IN ('followers','following')),0,'Follower achievements are excluded');
 SELECT set_eq(
   $$SELECT DISTINCT metric FROM public.passport_definitions WHERE series='Community'$$,
-  $$VALUES ('comments'::text),('likes_received'::text),('shares'::text)$$,
-  'Community contains Comments, Likes received, and Shares'
+  $$VALUES ('comments'::text),('likes_received'::text),('shares'::text),('location_shares'::text),('invites'::text)$$,
+  'Community includes all three sharing achievements'
 );
 SELECT set_eq(
   $$SELECT points::integer FROM public.passport_definitions WHERE metric='comments' ORDER BY threshold$$,

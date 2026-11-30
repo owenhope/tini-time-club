@@ -43,6 +43,8 @@ const STAMP_GEOMETRY: Record<PassportStampShape, StampGeometry> = {
   comments: { kind: "polygon", sides: 8 },
   likes_received: { kind: "polygon", sides: 18, notched: true },
   shares: { kind: "polygon", sides: 8 },
+  location_shares: { kind: "polygon", sides: 8 },
+  invites: { kind: "polygon", sides: 12 },
   // The one-time First Steps profile stamps share a dodecagon silhouette.
   profile_photo: { kind: "polygon", sides: 12 },
   favorite_location: { kind: "polygon", sides: 12 },

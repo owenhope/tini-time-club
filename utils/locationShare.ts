@@ -9,6 +9,7 @@ import {
   shareMessageWithUrl,
   whatsappShareUrl,
 } from "@/utils/shareDestinations";
+import { recordLocationShare } from "@/services/shareTrackingService";
 import { warn } from "@/utils/log";
 
 export interface ShareableLocation {
@@ -36,7 +37,7 @@ const locationShareMessage = (location: ShareableLocation) =>
     publicLocationUrl(location.id)
   );
 
-const logLocationShare = (
+const logLocationShare = async (
   location: ShareableLocation,
   channel: LocationShareChannel,
   outcome: string
@@ -47,6 +48,7 @@ const logLocationShare = (
     channel,
     outcome,
   });
+  await recordLocationShare(location.id, channel, outcome);
 };
 
 export const shareLocationViaWhatsApp = async (location: ShareableLocation) => {
@@ -56,7 +58,11 @@ export const shareLocationViaWhatsApp = async (location: ShareableLocation) => {
     "WhatsApp does not appear to be installed on this device.",
     "WhatsApp location share failed:"
   );
-  logLocationShare(location, "whatsapp", opened ? "opened" : "unavailable");
+  await logLocationShare(
+    location,
+    "whatsapp",
+    opened ? "opened" : "unavailable"
+  );
 };
 
 export const shareLocationViaMessage = async (location: ShareableLocation) => {
@@ -66,18 +72,22 @@ export const shareLocationViaMessage = async (location: ShareableLocation) => {
     "Messages could not be opened on this device.",
     "Message location share failed:"
   );
-  logLocationShare(location, "message", opened ? "opened" : "unavailable");
+  await logLocationShare(
+    location,
+    "message",
+    opened ? "opened" : "unavailable"
+  );
 };
 
 export const copyLocationLink = async (location: ShareableLocation) => {
   try {
     await copyShareText(publicLocationUrl(location.id));
     Alert.alert("Link copied", "Location link copied to clipboard.");
-    logLocationShare(location, "copy_link", "copied");
+    await logLocationShare(location, "copy_link", "copied");
   } catch (error) {
     warn("Location link copy failed:", error);
     Alert.alert("Copy failed", "The location link could not be copied.");
-    logLocationShare(location, "copy_link", "failed");
+    await logLocationShare(location, "copy_link", "failed");
   }
 };
 
@@ -100,7 +110,7 @@ export const shareLocationViaInstagram = async (
     "Instagram does not appear to be installed on this device.",
     "Instagram location share failed:"
   );
-  logLocationShare(
+  await logLocationShare(
     location,
     channel,
     opened ? (copied ? "opened_with_clipboard" : "opened") : "unavailable"
