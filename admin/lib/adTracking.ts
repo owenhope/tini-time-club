@@ -83,10 +83,10 @@ function cameFromMetaAd() {
 }
 
 /** Store URL tagged with the App Store Connect campaign for this visitor. */
-export function campaignAppStoreUrl() {
+export function campaignAppStoreUrl(campaign = WEBSITE_CAMPAIGN) {
   return appStoreUrl({
     providerToken: APP_STORE_PROVIDER_TOKEN,
-    campaign: cameFromMetaAd() ? META_AD_CAMPAIGN : WEBSITE_CAMPAIGN,
+    campaign: cameFromMetaAd() ? META_AD_CAMPAIGN : campaign,
   });
 }
 

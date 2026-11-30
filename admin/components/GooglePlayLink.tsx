@@ -2,11 +2,12 @@
 
 import type { ReactNode } from "react";
 import { trackGooglePlayClick } from "@/lib/adTracking";
-import { ANDROID_AVAILABLE, GOOGLE_PLAY_URL } from "@/lib/appStoreLink.mjs";
+import { ANDROID_AVAILABLE, googlePlayUrl } from "@/lib/appStoreLink.mjs";
 
 interface GooglePlayLinkProps {
   /** Where on the site the link sits, reported with the click event. */
   placement: string;
+  campaign?: string;
   className?: string;
   /** Shown while the Play listing is not public yet. */
   comingSoonClassName?: string;
@@ -19,6 +20,7 @@ interface GooglePlayLinkProps {
  */
 export default function GooglePlayLink({
   placement,
+  campaign,
   className,
   comingSoonClassName,
   children,
@@ -33,7 +35,7 @@ export default function GooglePlayLink({
 
   return (
     <a
-      href={GOOGLE_PLAY_URL}
+      href={googlePlayUrl(campaign)}
       onClick={() => trackGooglePlayClick(placement)}
       className={className}
     >

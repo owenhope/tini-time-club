@@ -10,6 +10,8 @@ type PublicHeaderTone = "purple" | "cream" | "stone";
 
 interface PublicHeaderProps {
   tone?: PublicHeaderTone;
+  storeCampaign?: string;
+  storePlacement?: string;
 }
 
 const navLinks = [
@@ -61,7 +63,11 @@ function handleFeaturesClick(event: MouseEvent<HTMLAnchorElement>) {
   }
 }
 
-export default function PublicHeader({ tone = "cream" }: PublicHeaderProps) {
+export default function PublicHeader({
+  tone = "cream",
+  storeCampaign,
+  storePlacement = "header",
+}: PublicHeaderProps) {
   const styles = toneStyles[tone];
 
   return (
@@ -88,14 +94,16 @@ export default function PublicHeader({ tone = "cream" }: PublicHeaderProps) {
             </Link>
           ))}
           <AppStoreLink
-            placement="header"
+            placement={storePlacement}
+            campaign={storeCampaign}
             className={`rounded-md border px-3 py-2 transition ${styles.cta}`}
           >
             Get iOS app
           </AppStoreLink>
           {ANDROID_AVAILABLE && (
             <GooglePlayLink
-              placement="header"
+              placement={storePlacement}
+              campaign={storeCampaign}
               className={`rounded-md border px-3 py-2 transition ${styles.cta}`}
             >
               Get Android app

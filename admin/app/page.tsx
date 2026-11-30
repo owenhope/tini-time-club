@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import AppStoreLink from "@/components/AppStoreLink";
 import GooglePlayLink from "@/components/GooglePlayLink";
 import { ANDROID_AVAILABLE } from "@/lib/appStoreLink.mjs";
@@ -248,6 +249,12 @@ export default function PublicHomePage() {
               spots in each of its regions — Vancouver, Seattle, New York, and
               the rest.
             </p>
+            <Link
+              href="/guides/best-martinis-vancouver"
+              className="mt-6 inline-block font-bold text-chartreuse underline decoration-chartreuse/60 underline-offset-4 hover:decoration-chartreuse"
+            >
+              Explore the Vancouver Martini guide
+            </Link>
           </div>
         </div>
       </section>

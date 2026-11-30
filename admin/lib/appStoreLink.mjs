@@ -13,6 +13,20 @@ export const GOOGLE_PLAY_URL = `https://play.google.com/store/apps/details?id=${
 export const META_AD_CAMPAIGN = "Meta Web";
 /** Campaign token for every other tinitimeclub.com visitor. */
 export const WEBSITE_CAMPAIGN = "website";
+export const VANCOUVER_GUIDE_CAMPAIGN = "vancouver_guide";
+
+/** Tag editorial referrals without changing the default Play listing URL. */
+export function googlePlayUrl(campaign = "") {
+  if (!campaign) return GOOGLE_PLAY_URL;
+  const url = new URL(GOOGLE_PLAY_URL);
+  const referrer = new URLSearchParams({
+    utm_source: "tinitimeclub.com",
+    utm_medium: "website",
+    utm_campaign: campaign,
+  });
+  url.searchParams.set("referrer", referrer.toString());
+  return url.toString();
+}
 
 const META_UTM_SOURCES = new Set(["facebook", "fb", "instagram", "ig", "meta"]);
 
