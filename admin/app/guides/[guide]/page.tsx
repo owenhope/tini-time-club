@@ -1,42 +1,44 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { notFound } from "next/navigation";
 import AppStoreLink from "@/components/AppStoreLink";
 import GooglePlayLink from "@/components/GooglePlayLink";
 import JsonLd from "@/components/JsonLd";
 import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
-import { VANCOUVER_GUIDE_CAMPAIGN } from "@/lib/appStoreLink.mjs";
 import { createBreadcrumbList, siteShareImage } from "@/lib/seo";
 import { formatRating } from "@/lib/format";
-import { fetchVancouverGoldenGlass } from "@/lib/publicGoldenGlass";
+import { fetchRegionGoldenGlass } from "@/lib/publicGoldenGlass";
+import { cityGuideCampaign, cityGuidePath, resolveCityGuide } from "@/lib/publishedMartiniGuides";
 
-const title = "Best Martinis in Vancouver: Golden Glass Rankings";
-const description = "See Vancouver’s Golden Glass Martini rankings, based on Tini Time Club member reviews. Compare member scores and reviewer counts, find each bar’s address, and get directions.";
-const canonical = "https://tinitimeclub.com/guides/best-martinis-vancouver";
+type GuideProps = { params: Promise<{ guide: string }> };
 
-export const metadata: Metadata = {
-  title: `${title} | Tini Time Club`,
-  description,
-  alternates: { canonical },
-  openGraph: {
-    siteName: "Tini Time Club",
-    type: "article",
-    url: canonical,
-    title,
+async function getGuide(params: GuideProps["params"]) {
+  const guide = await resolveCityGuide((await params).guide);
+  if (!guide) notFound();
+  return guide;
+}
+
+export async function generateMetadata({ params }: GuideProps): Promise<Metadata> {
+  const guide = await getGuide(params);
+  const title = `Best Martinis in ${guide.city_name}: Golden Glass Rankings`;
+  const description = `See the Golden Glass Martini rankings for ${guide.city_name}, based on Tini Time Club member reviews. Compare scores, find addresses, and get directions.`;
+  const canonical = `https://tinitimeclub.com${cityGuidePath(guide.slug)}`;
+  return {
+    title: `${title} | Tini Time Club`,
     description,
-    images: [siteShareImage],
-  },
-};
-
-const breadcrumb = {
-  "@context": "https://schema.org",
-  ...createBreadcrumbList([
-    { name: "Tini Time Club", url: "https://tinitimeclub.com/" },
-    { name: "Martini Guides", url: "https://tinitimeclub.com/guides" },
-    { name: "Best Martinis in Vancouver", url: canonical },
-  ]),
-};
+    alternates: { canonical },
+    openGraph: {
+      siteName: "Tini Time Club",
+      type: "article",
+      url: canonical,
+      title,
+      description,
+      images: [siteShareImage],
+    },
+  };
+}
 
 const storeButton =
   "inline-flex min-h-12 items-center justify-center rounded-md border border-emerald-950 px-4 py-2 text-center font-bold transition hover:bg-chartreuse focus-visible:outline-2 focus-visible:outline-offset-4";
@@ -51,13 +53,24 @@ function directionsUrl(name: string, address: string) {
 
 const snapshotDate = new Intl.DateTimeFormat("en-CA", {
   dateStyle: "long",
-  timeZone: "America/Vancouver",
+  timeZone: "UTC",
 });
 
-export default async function VancouverMartiniGuidePage() {
+export default async function CityMartiniGuidePage({ params }: GuideProps) {
   await connection();
-  const venues = await fetchVancouverGoldenGlass().catch(() => {
-    console.error("Could not load the Vancouver Golden Glass guide.");
+  const guide = await getGuide(params);
+  const city = guide.city_name;
+  const campaign = cityGuideCampaign(guide.slug);
+  const breadcrumb = {
+    "@context": "https://schema.org",
+    ...createBreadcrumbList([
+      { name: "Tini Time Club", url: "https://tinitimeclub.com/" },
+      { name: "Martini Guides", url: "https://tinitimeclub.com/guides" },
+      { name: `Best Martinis in ${city}`, url: `https://tinitimeclub.com${cityGuidePath(guide.slug)}` },
+    ]),
+  };
+  const venues = await fetchRegionGoldenGlass(guide).catch(() => {
+    console.error("Could not load Golden Glass rankings for a published guide.");
     return null;
   });
   const refreshedAt = venues?.[0]?.refreshedAt;
@@ -66,8 +79,8 @@ export default async function VancouverMartiniGuidePage() {
     <div className="min-h-screen bg-paper text-emerald-950">
       <PublicHeader
         tone="cream"
-        storeCampaign={VANCOUVER_GUIDE_CAMPAIGN}
-        storePlacement="vancouver_guide_header"
+        storeCampaign={campaign}
+        storePlacement={`${campaign}_header`}
       />
       <main>
         <JsonLd data={breadcrumb} />
@@ -77,13 +90,13 @@ export default async function VancouverMartiniGuidePage() {
               <Link href="/guides" className="underline underline-offset-4">
                 Martini Guides
               </Link>
-              {" / Vancouver"}
+              {` / ${city}`}
             </p>
             <h1 className="mt-4 max-w-3xl text-5xl font-black leading-none tracking-tight sm:text-7xl">
-              Best Martinis in Vancouver
+              Best Martinis in {city}
             </h1>
             <p className="mt-5 max-w-2xl text-lg leading-8 text-white/85">
-              The Vancouver region&apos;s Golden Glass rankings, based on
+              The {city} region&apos;s Golden Glass rankings, based on
               taste and presentation scores from Tini Time Club members.
             </p>
             {refreshedAt ? (
@@ -100,12 +113,12 @@ export default async function VancouverMartiniGuidePage() {
         <div className="mx-auto max-w-5xl px-5 py-10 sm:px-6 sm:py-14">
           <section aria-labelledby="rankings">
             <h2 id="rankings" className="text-3xl font-black tracking-tight sm:text-4xl">
-              Vancouver Golden Glass rankings
+              {city} Golden Glass rankings
             </h2>
             {venues === null ? (
               <p className="mt-4">Rankings are temporarily unavailable. Check back soon.</p>
             ) : venues.length === 0 ? (
-              <p className="mt-4">No Vancouver venues currently qualify for Golden Glass.</p>
+              <p className="mt-4">No {city} venues currently qualify for Golden Glass.</p>
             ) : (
               <ol className="mt-6 grid list-none gap-4 sm:grid-cols-2">
                 {venues.map((venue) => (
@@ -148,15 +161,15 @@ export default async function VancouverMartiniGuidePage() {
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <AppStoreLink
-                placement="vancouver_guide_body"
-                campaign={VANCOUVER_GUIDE_CAMPAIGN}
+                placement={`${campaign}_body`}
+                campaign={campaign}
                 className={storeButton}
               >
                 Download for iPhone
               </AppStoreLink>
               <GooglePlayLink
-                placement="vancouver_guide_body"
-                campaign={VANCOUVER_GUIDE_CAMPAIGN}
+                placement={`${campaign}_body`}
+                campaign={campaign}
                 className={storeButton}
               >
                 Download for Android
