@@ -33,6 +33,7 @@ const breadcrumb = {
   "@context": "https://schema.org",
   ...createBreadcrumbList([
     { name: "Tini Time Club", url: "https://tinitimeclub.com/" },
+    { name: "Martini Guides", url: "https://tinitimeclub.com/guides" },
     { name: "Best Martinis in Vancouver", url: canonical },
   ]),
 };
@@ -65,7 +66,10 @@ export default async function VancouverMartiniGuidePage() {
         <section className="bg-emerald-950 px-5 py-14 text-white sm:px-6 sm:py-20">
           <div className="mx-auto max-w-5xl">
             <p className="font-mono text-xs font-bold uppercase tracking-widest text-chartreuse">
-              The Vancouver guide
+              <Link href="/guides" className="underline underline-offset-4">
+                Martini Guides
+              </Link>
+              {" / Vancouver"}
             </p>
             <h1 className="mt-4 max-w-3xl text-5xl font-black leading-none tracking-tight sm:text-7xl">
               Best Martinis in Vancouver

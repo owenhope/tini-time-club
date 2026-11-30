@@ -16,6 +16,7 @@ interface PublicHeaderProps {
 
 const navLinks = [
   { href: "/#club", label: "Features" },
+  { href: "/guides", label: "Guides" },
   { href: "/about", label: "About" },
   { href: "/support", label: "Support" },
 ];
