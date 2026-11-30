@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   appStoreUrl,
+  googlePlayUrl,
+  GOOGLE_PLAY_URL,
+  VANCOUVER_GUIDE_CAMPAIGN,
   isMetaAdVisit,
   META_AD_CAMPAIGN,
 } from "../appStoreLink.mjs";
@@ -39,4 +42,20 @@ test("without a provider token the plain store URL is used", () => {
       "https://apps.apple.com/app/tini-time-club/id6741620393"
     );
   }
+});
+
+test("guide uses the same campaign name in both stores without retagging default Play links", () => {
+  const apple = new URL(appStoreUrl({
+    providerToken: "118000",
+    campaign: VANCOUVER_GUIDE_CAMPAIGN,
+  }));
+  const play = new URL(googlePlayUrl(VANCOUVER_GUIDE_CAMPAIGN));
+  const referral = new URLSearchParams(play.searchParams.get("referrer"));
+
+  assert.equal(apple.searchParams.get("ct"), "vancouver_guide");
+  assert.equal(play.searchParams.get("id"), "com.ohope.tinitimeclub");
+  assert.equal(referral.get("utm_source"), "tinitimeclub.com");
+  assert.equal(referral.get("utm_medium"), "website");
+  assert.equal(referral.get("utm_campaign"), "vancouver_guide");
+  assert.equal(googlePlayUrl(), GOOGLE_PLAY_URL);
 });
