@@ -7,6 +7,7 @@ import GooglePlayLink from "@/components/GooglePlayLink";
 import JsonLd from "@/components/JsonLd";
 import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
+import VancouverMartiniHours from "@/components/VancouverMartiniHours";
 import { createBreadcrumbList, siteShareImage } from "@/lib/seo";
 import { formatRating } from "@/lib/format";
 import { fetchRegionGoldenGlass } from "@/lib/publicGoldenGlass";
@@ -23,7 +24,9 @@ async function getGuide(params: GuideProps["params"]) {
 export async function generateMetadata({ params }: GuideProps): Promise<Metadata> {
   const guide = await getGuide(params);
   const title = `Best Martinis in ${guide.city_name}: Golden Glass Rankings`;
-  const description = `See the Golden Glass Martini rankings for ${guide.city_name}, based on Tini Time Club member reviews. Compare scores, find addresses, and get directions.`;
+  const description = guide.slug === "vancouver"
+    ? "Find Vancouver’s member-ranked Martini bars and compare Martini happy hour prices, times, and menus."
+    : `See the Golden Glass Martini rankings for ${guide.city_name}, based on Tini Time Club member reviews. Compare scores, find addresses, and get directions.`;
   const canonical = `https://tinitimeclub.com${cityGuidePath(guide.slug)}`;
   return {
     title: `${title} | Tini Time Club`,
@@ -60,6 +63,7 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
   await connection();
   const guide = await getGuide(params);
   const city = guide.city_name;
+  const hasMartiniHours = guide.slug === "vancouver";
   const campaign = cityGuideCampaign(guide.slug);
   const breadcrumb = {
     "@context": "https://schema.org",
@@ -107,6 +111,11 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
                 </time>
               </p>
             ) : null}
+            {hasMartiniHours ? (
+              <a href="#martini-hours" className="mt-5 inline-block font-bold text-chartreuse underline underline-offset-4">
+                Jump to Martini Hours
+              </a>
+            ) : null}
           </div>
         </section>
 
@@ -152,6 +161,8 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
               </ol>
             )}
           </section>
+
+          {hasMartiniHours ? <VancouverMartiniHours /> : null}
 
           <section aria-labelledby="take-it-with-you" className="mt-10 rounded-lg bg-violet-50 p-6 sm:p-8">
             <h2 id="take-it-with-you" className="text-3xl font-black tracking-tight">Take the next spot with you</h2>
