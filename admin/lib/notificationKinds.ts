@@ -10,19 +10,6 @@ const NOTIFICATION_KIND_LABELS: Record<string, string> = {
   user_followed: "New follower",
 };
 
-const NON_SYSTEM_PUSH_KINDS = new Set(["admin_message", "test_push"]);
-
-const isSystemPushKind = (kind: string) => !NON_SYSTEM_PUSH_KINDS.has(kind);
-
-/** Legacy rows without a typed kind cannot produce meaningful open rates. */
-export const isAnalyticsNotificationKind = (
-  kind: string | null | undefined
-): kind is string =>
-  typeof kind === "string" &&
-  kind.length > 0 &&
-  kind !== "unknown" &&
-  isSystemPushKind(kind);
-
 export const formatNotificationSentValue = (kind: string, sent: number) =>
   kind === "tini_time_reminder" ? "On-device" : sent;
 

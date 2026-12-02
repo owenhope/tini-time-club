@@ -1,6 +1,4 @@
 import { decodeMemberSummary, type MemberSummary } from "@/utils/memberSummary";
-import { decodeRegulars, type Regular } from "@/services/regularsService";
-import type { LocationRating } from "@/types/types";
 import { supabase } from "@/utils/supabase";
 
 export type DiscoveryCursor = Record<string, string | number>;
@@ -14,10 +12,6 @@ export interface DiscoveryPage<T> {
 export interface DiscoveredProfile extends MemberSummary {
   follower_count: number;
   review_count: number;
-}
-
-export interface DiscoveredLocation extends LocationRating {
-  regulars: Regular[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -75,32 +69,4 @@ export async function getDiscoverProfilesPage({
       ];
     }),
   };
-}
-
-export async function getDiscoverLocationsPage({
-  query,
-  cursor = null,
-  limit = 25,
-  nearby,
-}: {
-  query?: string;
-  cursor?: DiscoveryCursor | null;
-  limit?: number;
-  nearby?: { latitude: number; longitude: number; radiusKm: number } | null;
-} = {}): Promise<DiscoveryPage<DiscoveredLocation>> {
-  const { data, error } = await supabase.rpc("get_discover_locations_page_v1", {
-    p_cursor: cursor,
-    p_latitude: nearby?.latitude ?? null,
-    p_limit: limit,
-    p_longitude: nearby?.longitude ?? null,
-    p_query: query?.trim() || null,
-    p_radius_km: nearby?.radiusKm ?? null,
-  });
-  if (error) throw error;
-  const page = decodePage<DiscoveredLocation>(data);
-  page.items = page.items.map((item) => ({
-    ...item,
-    regulars: decodeRegulars(item.regulars),
-  }));
-  return page;
 }

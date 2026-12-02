@@ -4,7 +4,6 @@ import {
   getNameMatchScore,
   filterRelevantPlaces,
   deduplicatePlaces,
-  getRelevantPlaceTypes,
 } from "../locationUtils";
 
 describe("calculateDistance", () => {
@@ -156,24 +155,5 @@ describe("deduplicatePlaces", () => {
       { place_id: "y", name: "Other" },
     ];
     expect(deduplicatePlaces(places)).toHaveLength(2);
-  });
-});
-
-// Note: this is a display formatter for Google Places types, not a
-// relevance filter — it strips Google's generic categories and title-cases
-// whatever remains.
-describe("getRelevantPlaceTypes", () => {
-  it("title-cases types for display", () => {
-    expect(getRelevantPlaceTypes(["night_club"])).toEqual(["Night Club"]);
-  });
-
-  it("drops Google's generic categories", () => {
-    expect(
-      getRelevantPlaceTypes(["bar", "point_of_interest", "establishment"])
-    ).toEqual(["Bar"]);
-  });
-
-  it("handles undefined input", () => {
-    expect(getRelevantPlaceTypes(undefined)).toEqual([]);
   });
 });

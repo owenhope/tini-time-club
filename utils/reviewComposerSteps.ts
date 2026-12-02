@@ -19,6 +19,3 @@ export const REVIEW_STEP_TOTAL = REVIEW_QUESTIONS.length + 2;
 
 export const getReviewStepNumber = (questionIndex: number): number =>
   questionIndex + 3;
-
-export const getReviewStepProgress = (questionIndex: number): number =>
-  (getReviewStepNumber(questionIndex) / REVIEW_STEP_TOTAL) * 100;

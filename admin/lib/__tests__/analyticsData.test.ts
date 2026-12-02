@@ -1,21 +1,8 @@
-import {
-  buildTierDistribution,
-  buildTierDistributionFromCounts,
-} from "../analyticsModels";
+import { buildTierDistributionFromCounts } from "../analyticsModels";
 
 describe("admin rank distribution", () => {
-  it("places profiles at the correct Passport-point boundaries", () => {
-    expect(
-      buildTierDistribution([
-        { passport_points: 0 },
-        { passport_points: 49 },
-        { passport_points: 50 },
-        { passport_points: 499 },
-        { passport_points: 500 },
-        { passport_points: 1000 },
-        { passport_points: null },
-      ])
-    ).toEqual([
+  it("preserves counts and Passport tier boundaries", () => {
+    expect(buildTierDistributionFromCounts([3, 2, 1, 1])).toEqual([
       {
         tier: "Well",
         color: "#B4783A",
@@ -51,17 +38,9 @@ describe("admin rank distribution", () => {
     ]);
   });
 
-  it("preserves tier metadata for database-aggregated counts", () => {
-    expect(buildTierDistributionFromCounts([3, 2, 1, 1])).toEqual(
-      buildTierDistribution([
-        { passport_points: 0 },
-        { passport_points: 49 },
-        { passport_points: 50 },
-        { passport_points: 499 },
-        { passport_points: 500 },
-        { passport_points: 1000 },
-        { passport_points: null },
-      ])
-    );
+  it("defaults omitted tier counts to zero", () => {
+    expect(
+      buildTierDistributionFromCounts([3]).map((row) => row.count)
+    ).toEqual([3, 0, 0, 0]);
   });
 });

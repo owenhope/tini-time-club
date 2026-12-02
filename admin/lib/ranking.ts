@@ -49,26 +49,7 @@ export const RANK_TIERS: readonly RankTier[] = [
   },
 ] as const;
 
-export const getRankTier = (
-  reviewCount: number | null | undefined
-): RankTier | null => {
-  const count = reviewCount ?? 0;
-  let held: RankTier | null = null;
-  for (const tier of RANK_TIERS) {
-    if (count >= tier.min) held = tier;
-  }
-  return held;
-};
-
-export const tierFor = (reviewCount: number | null | undefined) =>
-  getRankTier(reviewCount) ?? RANK_TIERS[0];
-
-/**
- * The app's CURRENT rank ladder: since 4.2.0 rings key off Passport points
- * (utils/ranking.ts), not review counts. The legacy review-count RANK_TIERS
- * above still drive UserBadge rings until admin profile payloads carry
- * passport_points everywhere; new passport surfaces must use these.
- */
+/** Current rank ladder: member rings and analytics use Passport points. */
 export const PASSPORT_RANK_TIERS: readonly RankTier[] = RANK_TIERS.map(
   (tier, index) => ({ ...tier, min: [0, 50, 500, 1000][index] })
 );

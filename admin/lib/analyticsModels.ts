@@ -29,17 +29,3 @@ export const buildTierDistributionFromCounts = (
   counts: number[]
 ): TierDistributionRow[] =>
   PASSPORT_RANK_TIERS.map((_, index) => tierRow(index, counts[index] ?? 0));
-
-export const buildTierDistribution = (
-  profiles: { passport_points: number | null }[]
-): TierDistributionRow[] =>
-  buildTierDistributionFromCounts(
-    PASSPORT_RANK_TIERS.map((tier, index) => {
-      const next = PASSPORT_RANK_TIERS[index + 1];
-      return profiles.filter(
-        (profile) =>
-          (profile.passport_points ?? 0) >= tier.min &&
-          (!next || (profile.passport_points ?? 0) < next.min)
-      ).length;
-    })
-  );

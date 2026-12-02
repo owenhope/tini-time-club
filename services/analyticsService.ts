@@ -123,10 +123,6 @@ const capture = async (
 
 const AnalyticService = {
   capture,
-
-  identify: (_userId: string, _properties?: Record<string, unknown>) => {},
-
-  reset: () => {},
 };
 
 export default AnalyticService;

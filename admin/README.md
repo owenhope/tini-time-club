@@ -7,6 +7,9 @@ platform — see GROWTH_PLAN.md at the repo root.
 
 ## Running
 
+Use Node 24 LTS (the repository also supports Node 22.13+). Ensure the selected
+Node version is first on `PATH` before running npm commands.
+
 ```bash
 npm --prefix admin run dev
 ```
@@ -24,6 +27,17 @@ the operator dashboard lives under `/admin` and `/admin/login`. Requires
 
 Keys can be fetched with `npx supabase projects api-keys --project-ref <ref>`.
 Point at production by swapping `SUPABASE_URL` + service key.
+
+## Tests
+
+Run `npm --prefix admin test` from the repository root. This runs both the
+Node test runner for `lib/__tests__/*.test.mjs` and Jest with Next's compiler
+for `lib/__tests__/**/*.test.ts`. The root app's Jest command intentionally
+excludes admin; run both commands when changing both apps.
+
+The runners can also be invoked separately with `test:node` and `test:unit`.
+Type checking and linting remain `npm --prefix admin run typecheck` and
+`npm --prefix admin run lint`.
 
 ## Auth model (deliberately minimal)
 

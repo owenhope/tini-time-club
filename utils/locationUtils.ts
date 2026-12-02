@@ -124,35 +124,3 @@ export const filterRelevantPlaces = (places: any[]): any[] => {
 export const deduplicatePlaces = (places: any[]): any[] => {
   return Array.from(new Map(places.map((p: any) => [p.place_id, p])).values());
 };
-
-// Filter and format place types for display
-export const getRelevantPlaceTypes = (
-  types: string[] | undefined
-): string[] => {
-  if (!types) return [];
-
-  // Filter out generic types and keep relevant ones
-  const excludedTypes = [
-    "point_of_interest",
-    "establishment",
-    "food",
-    "store",
-    "premise",
-    "geocode",
-    "meal_delivery",
-    "meal_takeaway",
-  ];
-
-  const relevantTypes = types
-    .filter((type) => !excludedTypes.includes(type))
-    .map((type) => {
-      // Format type names: "night_club" -> "Night Club"
-      return type
-        .split("_")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" ");
-    })
-    .slice(0, 5); // Limit to 5 types
-
-  return relevantTypes;
-};
