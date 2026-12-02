@@ -7,7 +7,6 @@ import {
   statusCodes,
 } from "@react-native-google-signin/google-signin";
 import { supabase } from "@/utils/supabase";
-import AnalyticService from "@/services/analyticsService";
 import { AuthProviderButton } from "@/components/AuthProviderButton";
 import { useTheme } from "@/theme";
 
@@ -50,7 +49,6 @@ export function GoogleAuth() {
           throw new Error(`Authentication failed: ${signInError.message}`);
         }
 
-        AnalyticService.capture("login", { method: "google" });
       } else {
         throw new Error("No ID token present");
       }

@@ -84,3 +84,23 @@ it("forwards the event name, without properties, to Meta app events", async () =
 
   expect(mockLogMetaAppEvent).toHaveBeenCalledWith("new_review");
 });
+
+it("isolates SDK exceptions from onboarding actions", async () => {
+  mockLogMetaAppEvent.mockImplementationOnce(() => {
+    throw new Error("SDK unavailable");
+  });
+  await expect(AnalyticService.capture("onboarding_completed")).resolves.toBe(
+    true
+  );
+  expect(mockInvoke).toHaveBeenCalled();
+});
+it("uses the auth callback token without adding it to the event body", async () => {
+  await AnalyticService.capture("auth_signed_in", undefined, "test-token");
+  expect(mockInvoke).toHaveBeenCalledWith("app-events", {
+    headers: { Authorization: "Bearer test-token" },
+    body: expect.objectContaining({ event: "auth_signed_in" }),
+  });
+  expect(JSON.stringify(mockInvoke.mock.calls[0][1].body)).not.toContain(
+    "test-token"
+  );
+});

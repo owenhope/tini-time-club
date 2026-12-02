@@ -222,9 +222,17 @@ export default function HomeCityPicker({
   }
   async function save(city: HomeCity | null) {
     if (!preview) {
-      const stamps = await saveHomeCity(city, origin);
-      if (profile) showPassportStamps(stamps, profile.id);
-      await refreshProfile();
+      if (origin === "onboarding")
+        void AnalyticService.capture("home_city_onboarding_save_started");
+      try {
+        const stamps = await saveHomeCity(city, origin);
+        if (profile) showPassportStamps(stamps, profile.id);
+        await refreshProfile();
+      } catch (error) {
+        if (origin === "onboarding")
+          void AnalyticService.capture("home_city_onboarding_save_failed");
+        throw error;
+      }
     }
     setSelected(city);
     updateQuery("");

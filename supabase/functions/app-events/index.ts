@@ -74,6 +74,23 @@ const ALLOWED_EVENTS = new Set([
   "membership_gate_opened",
   "membership_gate_dismissed",
   "membership_auth_started",
+  "auth_signed_in",
+  "onboarding_profile_opened",
+  "onboarding_profile_save_started",
+  "onboarding_profile_saved",
+  "onboarding_profile_save_failed",
+  "onboarding_profile_validation_failed",
+  "home_city_onboarding_save_started",
+  "home_city_onboarding_save_failed",
+  "onboarding_terms_opened",
+  "onboarding_terms_accept_started",
+  "onboarding_terms_accept_failed",
+  "onboarding_terms_decline_requested",
+  "onboarding_terms_declined",
+  "onboarding_terms_decline_failed",
+  "onboarding_quit_requested",
+  "onboarding_quit_completed",
+  "onboarding_quit_failed",
   "onboarding_completed",
   "home_city_onboarding_opened",
   "home_city_profile_opened",
@@ -138,7 +155,7 @@ Deno.serve(async (request) => {
     const id = boundedText(body?.id, 36);
     const installationId = boundedText(body?.installationId, 36);
     const sessionId = boundedText(body?.sessionId, 36);
-    const eventName = boundedText(body?.event, 64);
+    let eventName = boundedText(body?.event, 64);
     if (
       !id ||
       !installationId ||
@@ -154,6 +171,45 @@ Deno.serve(async (request) => {
 
     const admin = getAdminClient();
     const { data: authData } = await admin.auth.getUser(token);
+    let authSessionId: string | null = null;
+    if (eventName === "auth_signed_in") {
+      // Decode only after getUser has verified the token. Never trust a body
+      // user ID, session ID, profile completeness, or editable user metadata.
+      if (!authData.user)
+        return jsonResponse({ error: "Authentication required" }, 401);
+      try {
+        const payload = token
+          .split(".")[1]
+          .replace(/-/g, "+")
+          .replace(/_/g, "/");
+        const claims = JSON.parse(
+          atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, "="))
+        );
+        authSessionId = claims.session_id;
+      } catch {
+        return jsonResponse({ error: "Invalid auth session" }, 401);
+      }
+      if (
+        typeof authSessionId !== "string" ||
+        !UUID_PATTERN.test(authSessionId)
+      ) {
+        return jsonResponse({ error: "Invalid auth session" }, 401);
+      }
+      const { data: classification, error: classificationError } =
+        await admin.rpc("classify_app_auth_session", {
+          p_user_id: authData.user.id,
+          p_session_id: authSessionId,
+        });
+      if (classificationError) throw classificationError;
+      if (
+        !["auth_signup", "auth_login", "auth_unclassified"].includes(
+          classification
+        )
+      ) {
+        return jsonResponse({ error: "Invalid auth session" }, 401);
+      }
+      eventName = classification;
+    }
     const requestedPlatform = boundedText(body?.platform, 16);
     const platform = ["ios", "android", "web"].includes(requestedPlatform ?? "")
       ? requestedPlatform!
@@ -164,6 +220,7 @@ Deno.serve(async (request) => {
       session_id: sessionId,
       user_id: authData.user?.id ?? null,
       event_name: eventName,
+      ...(authSessionId ? { auth_session_id: authSessionId } : {}),
       platform,
       app_version: boundedText(body?.appVersion, 32),
       app_environment: boundedText(body?.appEnvironment, 32),

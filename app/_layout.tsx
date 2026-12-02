@@ -1,4 +1,5 @@
 import "react-native-get-random-values";
+import AnalyticService from "@/services/analyticsService";
 import AppUsageTracker from "@/components/AppUsageTracker";
 import { Sentry } from "@/utils/sentry";
 import { useEffect, useState, useRef } from "react";
@@ -511,6 +512,17 @@ export function RootLayoutNav() {
       if (event === "INITIAL_SESSION" && session) {
         await resolveInitialSession(session);
       } else if (event === "SIGNED_IN" && session) {
+        // All providers (including email links) converge here. The server
+        // classifies and deduplicates the verified auth session.
+        setTimeout(
+          () =>
+            void AnalyticService.capture(
+              "auth_signed_in",
+              undefined,
+              session.access_token
+            ),
+          0
+        );
         void trackAppUsage();
         void recordSignedIn();
         if (!hasHandledInitialSession.current) {

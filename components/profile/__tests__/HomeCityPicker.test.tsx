@@ -6,6 +6,7 @@ import {
   TextInput,
   type AppStateStatus,
 } from "react-native";
+import AnalyticService from "@/services/analyticsService";
 import HomeCityPicker from "../HomeCityPicker";
 import Button from "@/components/shared/Button";
 import { ThemeProvider } from "@/theme";
@@ -100,7 +101,11 @@ afterEach(() => {
   jest.useRealTimers();
 });
 it("can skip without requesting permission or saving", async () => {
+  expect(AnalyticService.capture).toHaveBeenCalledWith(
+    "home_city_onboarding_opened"
+  );
   await act(async () => button("Skip for now").props.onPress());
+  expect(AnalyticService.capture).toHaveBeenCalledWith("home_city_skipped");
   expect(next).toHaveBeenCalledTimes(1);
   expect(detectHomeCity).not.toHaveBeenCalled();
   expect(saveHomeCity).not.toHaveBeenCalled();
@@ -124,6 +129,9 @@ it("requires a city result, then saves the chosen city before continuing", async
   expect(tree.root.findByType(TextInput).props.value).toBe("Vancouver");
   await act(async () => button("Save city & continue").props.onPress());
   expect(saveHomeCity).toHaveBeenCalledWith(city, "onboarding");
+  expect(AnalyticService.capture).toHaveBeenCalledWith(
+    "home_city_onboarding_save_started"
+  );
   expect(next).toHaveBeenCalledTimes(1);
 });
 it("keeps skip and manual entry available after location denial", async () => {
@@ -141,6 +149,9 @@ it("does not advance after a failed save", async () => {
   await enterWithAutoDetect();
   await act(async () => button("Save city & continue").props.onPress());
   expect(next).not.toHaveBeenCalled();
+  expect(AnalyticService.capture).toHaveBeenCalledWith(
+    "home_city_onboarding_save_failed"
+  );
   expect(
     tree.root.findAllByProps({ accessibilityRole: "alert" }).length
   ).toBeGreaterThan(0);

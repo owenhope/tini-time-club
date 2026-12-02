@@ -3,7 +3,6 @@ import { Alert, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { supabase } from "@/utils/supabase";
-import AnalyticService from "@/services/analyticsService";
 import { AuthProviderButton } from "@/components/AuthProviderButton";
 import { useTheme } from "@/theme";
 import { reportError, warn } from "@/utils/log";
@@ -74,7 +73,6 @@ export function AppleAuth() {
                   cause: error,
                 });
               }
-              AnalyticService.capture("login", { method: "apple" });
             } else {
               throw new Error("No identityToken.");
             }

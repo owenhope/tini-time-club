@@ -139,6 +139,40 @@ verify `supabase/.temp/linked-project.json` against the backend selected by the
 active EAS environment. Development, preview, and production are separate
 backends and must be treated as separate deployment targets.
 
+### Acquisition and onboarding analytics
+
+`app/_layout.tsx` sends `auth_signed_in` after a successful authentication
+callback for all providers. Delivery is deferred outside the Auth callback
+lock and uses that callback's access token. Restoring an initial session does
+not itself send a login event. The `app-events` Edge Function verifies the
+user and JWT session, then stores `auth_signup` (a new account's first session),
+`auth_login` (a later session or a pre-rollout account), or
+`auth_unclassified` (missing classification history). A unique database index
+prevents repeated callbacks/token refreshes from counting the same auth session
+more than once per environment. Historical `login` events retain their old,
+provider-specific meaning; do not combine them into the new funnel.
+
+`app_auth_acquisition` remembers the first session even after Auth deletes it
+on sign-out. Existing accounts are baselined during migration, so this is
+forward-looking measurement, not a historical signup backfill. These events
+measure authenticated signups, not unconfirmed `auth.users` account creation.
+The marker and member-linked events are removed with account deletion.
+
+Onboarding emits entry, attempt, success, and failure events for profile and
+terms, supplementing the existing city opened/saved/skipped events with save
+attempts and failures. Development preview navigation is excluded. Confirmed
+quit and terms-decline actions have requested/success/failure outcomes;
+cancelling a confirmation and closing the app are not recorded as abandonment.
+City save failure includes the subsequent profile refresh, so a persisted city
+can have a saved event followed by a failure to advance. Exit outcomes after
+sign-out/deletion are anonymous and can only be associated by installation;
+account deletion deliberately removes the member-linked history.
+
+Delivery remains best-effort and nonblocking, without an offline queue. Missing
+events alone are not proof of abandonment; compare the same account cohort and
+environment with persisted profile/EULA state. Deploy the acquisition migration
+first, then `app-events`, then the app update. Older clients remain supported.
+
 ## Release topology: Supabase branches, EAS builds, and OTA
 
 The release topology has two Supabase branches/backends and three app release

@@ -74,6 +74,23 @@ export type AnalyticEventType =
   | "membership_gate_opened"
   | "membership_gate_dismissed"
   | "membership_auth_started"
+  | "auth_signed_in"
+  | "onboarding_profile_opened"
+  | "onboarding_profile_save_started"
+  | "onboarding_profile_saved"
+  | "onboarding_profile_save_failed"
+  | "onboarding_profile_validation_failed"
+  | "home_city_onboarding_save_started"
+  | "home_city_onboarding_save_failed"
+  | "onboarding_terms_opened"
+  | "onboarding_terms_accept_started"
+  | "onboarding_terms_accept_failed"
+  | "onboarding_terms_decline_requested"
+  | "onboarding_terms_declined"
+  | "onboarding_terms_decline_failed"
+  | "onboarding_quit_requested"
+  | "onboarding_quit_completed"
+  | "onboarding_quit_failed"
   | "onboarding_completed"
   | "home_city_onboarding_opened"
   | "home_city_profile_opened"
@@ -95,13 +112,20 @@ const SESSION_ID = uuidv4();
 
 const capture = async (
   event: AnalyticEventType,
-  _properties?: Record<string, unknown>
+  _properties?: Record<string, unknown>,
+  accessToken?: string
 ): Promise<boolean> => {
   log(`[Analytics] ${event}`);
-  logMetaAppEvent(event);
-
   try {
+    try {
+      logMetaAppEvent(event);
+    } catch {
+      warn("[Analytics] Meta delivery failed:", event);
+    }
     const { error } = await supabase.functions.invoke("app-events", {
+      ...(accessToken
+        ? { headers: { Authorization: `Bearer ${accessToken}` } }
+        : {}),
       body: {
         id: uuidv4(),
         installationId: await getInstallationId(),

@@ -1,4 +1,5 @@
 import React from "react";
+import AnalyticService from "@/services/analyticsService";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Alert, AppState, Text, TouchableOpacity } from "react-native";
 import { ErrorBoundary, RootLayoutNav } from "../_layout";
@@ -13,7 +14,10 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 );
 
 let mockAuthStateChange:
-  | ((event: string, session: { user: { id: string } } | null) => Promise<void>)
+  | ((
+      event: string,
+      session: { user: { id: string }; access_token?: string } | null
+    ) => Promise<void>)
   | undefined;
 let mockProfileState: {
   profile: {
@@ -287,6 +291,34 @@ describe("root startup routing", () => {
     });
     renderer = undefined;
     jest.restoreAllMocks();
+  });
+
+  it("tracks authenticated callbacks for every provider, but not restored sessions", async () => {
+    mockGetSession.mockResolvedValueOnce({
+      data: { session: null },
+      error: null,
+    });
+    await act(async () => {
+      renderer = create(<RootLayoutNav />);
+    });
+    jest.mocked(AnalyticService.capture).mockClear();
+    const session = { user: { id: "member-1" }, access_token: "test-token" };
+    await act(async () => {
+      await mockAuthStateChange?.("INITIAL_SESSION", session);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    expect(
+      jest.mocked(AnalyticService.capture).mock.calls.map(([event]) => event)
+    ).not.toContain("auth_signed_in");
+    await act(async () => {
+      await mockAuthStateChange?.("SIGNED_IN", session);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+    expect(AnalyticService.capture).toHaveBeenCalledWith(
+      "auth_signed_in",
+      undefined,
+      "test-token"
+    );
   });
 
   it("keeps the router unmounted while an authenticated member's onboarding state is unresolved", async () => {

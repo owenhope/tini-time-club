@@ -97,6 +97,23 @@ export default function Onboarding() {
     }
   }, [isDevelopmentPreview, profile?.eula_accepted, profile?.username, router]);
 
+  const trackedStage = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      isDevelopmentPreview ||
+      loading ||
+      !profile ||
+      (profile.username && profile.eula_accepted)
+    )
+      return;
+    const stageKey = `${profile.id}:${step}`;
+    if (trackedStage.current === stageKey) return;
+    trackedStage.current = stageKey;
+    // City entry is owned by HomeCityPicker, shared with profile editing.
+    if (step === 1) void AnalyticService.capture("onboarding_profile_opened");
+    if (step === 3) void AnalyticService.capture("onboarding_terms_opened");
+  }, [isDevelopmentPreview, loading, profile, step]);
+
   const checkUsernameAvailability = useCallback(
     async (candidate: string) => {
       if (!profile) return false;
@@ -204,10 +221,12 @@ export default function Onboarding() {
     }
     if (!profile || saving || usernameStatus !== "available") return;
 
+    void AnalyticService.capture("onboarding_profile_save_started");
     let uploadedAvatarPath: string | null = null;
     setSaving(true);
     try {
       if (!(await usernameIsAvailable())) {
+        void AnalyticService.capture("onboarding_profile_validation_failed");
         return;
       }
 
@@ -219,6 +238,7 @@ export default function Onboarding() {
           : undefined),
       });
       if (result.error) throw result.error;
+      void AnalyticService.capture("onboarding_profile_saved");
 
       if (
         uploadedAvatarPath &&
@@ -245,6 +265,7 @@ export default function Onboarding() {
         setStep(2);
       }
     } catch (error) {
+      void AnalyticService.capture("onboarding_profile_save_failed");
       if (uploadedAvatarPath) {
         const { error: cleanupError } = await supabase.storage
           .from("avatars")
@@ -281,12 +302,14 @@ export default function Onboarding() {
     if (saving) return;
     setSaving(true);
     try {
+      void AnalyticService.capture("onboarding_terms_accept_started");
       const result = await acceptEULA();
       if (result.error) throw result.error;
       void AnalyticService.capture("onboarding_completed");
       const pending = await consumePendingMembershipReturn().catch(() => null);
       router.replace((pending?.returnTo ?? routes.home()) as never);
     } catch (error) {
+      void AnalyticService.capture("onboarding_terms_accept_failed");
       reportError("Error accepting onboarding EULA:", error);
       Alert.alert("Terms unavailable", "Please try accepting the terms again.");
     } finally {
@@ -299,9 +322,12 @@ export default function Onboarding() {
     decliningTerms.current = true;
     setSaving(true);
     try {
+      void AnalyticService.capture("onboarding_terms_decline_requested");
       await signOutAfterDecliningTerms();
+      void AnalyticService.capture("onboarding_terms_declined");
       router.replace(routes.welcome());
     } catch (error) {
+      void AnalyticService.capture("onboarding_terms_decline_failed");
       reportError("Error leaving sign-up:", error);
       Alert.alert(
         "Couldn't leave sign-up",
@@ -321,17 +347,20 @@ export default function Onboarding() {
     if (saving) return;
     setSaving(true);
     try {
+      void AnalyticService.capture("onboarding_quit_requested");
       await deleteCurrentAccount();
       await clearUserCaches();
       const { error: signOutError } = await runExpectedSignOut(
         "quit-signup",
         () => supabase.auth.signOut({ scope: "local" })
       );
+      void AnalyticService.capture("onboarding_quit_completed");
       if (signOutError) {
         reportError("Error signing out after quitting sign-up:", signOutError);
       }
       router.replace(routes.welcome());
     } catch (error) {
+      void AnalyticService.capture("onboarding_quit_failed");
       reportError("Error quitting sign-up:", error);
       Alert.alert(
         "Couldn't quit sign-up",
