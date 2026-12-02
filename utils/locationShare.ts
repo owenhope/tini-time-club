@@ -1,3 +1,4 @@
+import type { VenueJourney } from "@/services/venueSaveJourney";
 import { Alert } from "react-native";
 import AnalyticService from "@/services/analyticsService";
 import { TTC_WEB_ORIGIN } from "@/utils/shareUrls";
@@ -15,6 +16,7 @@ import { warn } from "@/utils/log";
 export interface ShareableLocation {
   id: string | number;
   name: string;
+  journey?: VenueJourney;
 }
 
 export type LocationShareChannel =
@@ -43,10 +45,9 @@ const logLocationShare = async (
   outcome: string
 ) => {
   AnalyticService.capture("share_location", {
-    locationId: String(location.id),
-    locationName: location.name,
-    channel,
-    outcome,
+    ...(location.journey?.venueId === String(location.id)
+      ? location.journey
+      : {}),
   });
   await recordLocationShare(location.id, channel, outcome);
 };

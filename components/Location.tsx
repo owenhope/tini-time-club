@@ -168,7 +168,9 @@ const Location = () => {
   }`;
   const hasRating = displayLocation?.rating != null && reviewCount > 0;
   const regularPreview = regulars.slice(0, 3);
-  const shareLocation = useLocationShareMenu(displayLocation);
+  const shareLocation = useLocationShareMenu(
+    displayLocation ? { ...displayLocation, journey: favorite.journey } : null
+  );
 
   /**
    * The two controls the venue carries, in the order the drawing puts them.

@@ -1,6 +1,12 @@
 import Link from "next/link";
 
-export default function PublicShareHeader({ appUrl }: { appUrl: string }) {
+export default function PublicShareHeader({
+  appUrl,
+  actionLabel = "Join the Club",
+}: {
+  appUrl: string;
+  actionLabel?: string;
+}) {
   return (
     <>
       <header className="flex items-center justify-between bg-[#FAF9F6] px-[10px] py-2 sm:mb-3">
@@ -18,7 +24,7 @@ export default function PublicShareHeader({ appUrl }: { appUrl: string }) {
           href={appUrl}
           className="rounded-full bg-[#6B53A8] px-3 py-1.5 text-sm font-black text-[#FAF9F6] shadow-[0_1px_0_rgba(28,58,46,0.12)] transition hover:bg-[#54408A]"
         >
-          Join the Club
+          {actionLabel}
         </a>
       </header>
 

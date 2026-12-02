@@ -1,3 +1,4 @@
+import analytics from "@/services/analyticsService";
 import {
   copyLocationLink,
   shareLocationViaMessage,
@@ -72,4 +73,29 @@ it("records the Instagram clipboard handoff", async () => {
     "instagram_story",
     "opened_with_clipboard"
   );
+});
+
+it("retains the Favorites journey on a share handoff", async () => {
+  const journey = {
+    journeyId: "123e4567-e89b-42d3-a456-426614174000",
+    venueId: "42",
+    journeySource: "favorites_own" as const,
+  };
+  jest.mocked(copyShareText).mockResolvedValue(true);
+  await copyLocationLink({ id: 42, name: "Dovetail", journey });
+  expect(analytics.capture).toHaveBeenCalledWith("share_location", journey);
+});
+
+it("does not attach a different venue's journey", async () => {
+  jest.mocked(copyShareText).mockResolvedValue(true);
+  await copyLocationLink({
+    id: 42,
+    name: "Dovetail",
+    journey: {
+      journeyId: "123e4567-e89b-42d3-a456-426614174000",
+      venueId: "99",
+      journeySource: "favorites_own",
+    },
+  });
+  expect(analytics.capture).toHaveBeenCalledWith("share_location", {});
 });

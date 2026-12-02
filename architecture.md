@@ -421,3 +421,26 @@ tests, lint, and a simulator check when native layout is involved.
 - Use `git diff --check` before handoff.
 - Report which environment was changed when a Supabase migration or EAS
   configuration was involved.
+
+### Venue sharing and recipient actions
+
+Venue header sharing forwards its validated venue journey to the existing
+`share_location` event, including `favorites_own` / `favorites_other` context.
+The existing share RPC retains channel and outcome. These are handoffs (including
+unavailable destinations), not confirmed sends, deliveries, or recipient visits.
+The Instagram venue action copies text and opens Instagram; it does not create a
+Story. Existing internal channel values remain compatible with Passport tracking.
+
+Public venue pages no longer attempt an automatic app launch. They offer explicit
+Open in app and store actions, and tell new installers to return to the original
+link. Installation recovery remains deferred. Other public share pages retain
+their existing behavior.
+
+The existing website GA integration receives `venue_recipient_action` with a
+numeric `venue_id` and bounded `action`: view, open_app, app_store, or google_play.
+Admin previews are excluded; early events queue until GA initializes. Existing
+store click events remain separate. Views include direct visits, not only shared
+links; clicks are attempts, not successful app launches or installs. Sender and
+recipient events are separate aggregate measurements, with no person-level join
+or share token. No new database migration is required for these additions.
+Production deployment remains held for the coordinated builds.
