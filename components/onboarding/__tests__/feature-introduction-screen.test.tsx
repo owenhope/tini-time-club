@@ -17,9 +17,7 @@ jest.mock("@/components/passport/passport-stamp", () => ({
 jest.mock("@/components/passport/rank-tier-list", () => ({
   RankTierList: () => null,
 }));
-jest.mock("../regulars-introduction", () => ({
-  RegularsIntroduction: () => null,
-}));
+jest.mock("@/components/regulars-explanation", () => () => null);
 jest.mock("../golden-glass-introduction", () => ({
   GoldenGlassIntroduction: () => null,
 }));

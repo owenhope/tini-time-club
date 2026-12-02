@@ -1,5 +1,3 @@
-import FeatureHelpButton from "@/components/shared/FeatureHelpButton";
-import { routes } from "@/utils/routes";
 import type { HomeCity } from "@/utils/homeCity";
 import HomeCityLink from "@/components/profile/HomeCityLink";
 import { CLUB_HOST_ID } from "@/utils/clubHost";
@@ -14,7 +12,6 @@ import {
 } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { MemberAvatar, StatCard } from "@/components/shared";
-import { RankGradient } from "@/components/passport/rank-gradient";
 import AppHeader, { type HeaderAction } from "@/components/nav/AppHeader";
 import { makeStyles, useTheme } from "@/theme";
 import { getRankProgress } from "@/utils/ranking";
@@ -246,7 +243,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             </Pressable>
             {/* The avatar tier chip stands in only when the rank stack below
                 (progress bar + Passport entry) isn't rendered. */}
-            {rank?.tier && !(rankAction || rank.next) ? (
+            {rank?.tier && !rankAction ? (
               <View style={styles.tierBadge}>
                 <Text style={styles.tierBadgeText}>{rank.tier.name}</Text>
               </View>
@@ -285,60 +282,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           </View>
         </View>
 
-        {/* The rank progress and Passport entry show on every member's
-            profile — the journey is public — not just your own. */}
-        {!isClubHost && (rank?.next || rankAction) ? (
-          <View style={styles.rankStack}>
-            {rank?.next ? (
-              <View style={styles.rankProgress}>
-                <View style={styles.rankLabels}>
-                  <View style={styles.rankTitle}>
-                    <Text style={styles.rankPoints}>
-                      {rank.tier?.name ?? "Well"} · {displayedPassportPoints}{" "}
-                      {displayedPassportPoints === 1 ? "point" : "points"}
-                    </Text>
-                    {/* Keeps its 44pt target without making the row taller. */}
-                    <View style={styles.rankHelp}>
-                      <FeatureHelpButton
-                        label="How rankings work"
-                        href={routes.passportInfo()}
-                        color={colors.onHeaderBrand}
-                        size={16}
-                      />
-                    </View>
-                  </View>
-                  <Text style={styles.rankRemaining}>
-                    {rank.remaining} pts to {rank.next.name}
-                  </Text>
-                </View>
-                <View
-                  style={styles.rankTrack}
-                  accessibilityRole="progressbar"
-                  accessibilityLabel={`${rank.tier?.name ?? "Well"} rank, ${displayedPassportPoints} Passport points, ${rank.remaining} points to ${rank.next.name}`}
-                  accessibilityValue={{
-                    // The drawn bar is cumulative (count / next.min), so the
-                    // announced range starts at zero to match.
-                    min: 0,
-                    max: rank.next.min,
-                    now: displayedPassportPoints ?? undefined,
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.rankFill,
-                      {
-                        width: `${Math.round(rank.fraction * 100)}%`,
-                      },
-                    ]}
-                  >
-                    <RankGradient color={rank.tier?.color ?? rank.next.color} />
-                  </View>
-                </View>
-              </View>
-            ) : null}
-            {rankAction}
-          </View>
-        ) : null}
+        {!isClubHost ? rankAction : null}
 
         {!isClubHost && (children || tags) && (
           <View style={styles.tasteProfile}>
@@ -414,46 +358,6 @@ const useStyles = makeStyles((t) => ({
   tierBadgeText: {
     ...t.typography.eyebrow,
     color: t.colors.textOnImage,
-  },
-  // Full width, and labelled at both ends: a bare 4px sliver under the
-  // avatar never said what it was counting towards.
-  rankProgress: {
-    flex: 1,
-    minWidth: 0,
-    gap: 7,
-  },
-  rankStack: { gap: t.spacing.md },
-  rankLabels: {
-    flexWrap: "wrap" as const,
-    flexDirection: "row" as const,
-    justifyContent: "space-between" as const,
-    alignItems: "baseline" as const,
-    gap: t.spacing.sm,
-  },
-  rankTitle: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-  },
-  // Same muted tone as the Passport eyebrow below.
-  rankHelp: { marginVertical: -14, marginHorizontal: -10, opacity: 0.72 },
-  rankPoints: {
-    ...t.typography.label,
-    color: t.colors.onHeaderBrand,
-    textTransform: "uppercase" as const,
-  },
-  rankRemaining: {
-    ...t.typography.label,
-    color: t.colors.onHeaderBrand,
-  },
-  rankTrack: {
-    height: 8,
-    borderRadius: t.radius.pill,
-    backgroundColor: t.colors.ratingTrackOnInk,
-    overflow: "hidden" as const,
-  },
-  rankFill: {
-    height: "100%" as const,
-    borderRadius: t.radius.pill,
   },
   favoritesRow: {
     flexDirection: "row" as const,

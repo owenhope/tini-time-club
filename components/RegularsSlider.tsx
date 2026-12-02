@@ -1,3 +1,4 @@
+import RegularsExplanation from "@/components/regulars-explanation";
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { MemberAvatar, VerifiedName } from "@/components/shared";
@@ -57,6 +58,7 @@ export function RegularsSheetContent({
         ) : null}
       </View>
 
+      <RegularsExplanation />
       <View style={styles.list}>
         {regulars.slice(0, 3).map((regular) => (
           <Pressable

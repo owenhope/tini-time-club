@@ -3,9 +3,8 @@ import { AppText } from "@/components/shared";
 import { PassportStamp } from "@/components/passport/passport-stamp";
 import { RankTierList } from "@/components/passport/rank-tier-list";
 import type { PassportStampShape } from "@/services/passportService";
-import { RegularsIntroduction } from "./regulars-introduction";
+import RegularsExplanation from "@/components/regulars-explanation";
 import { GoldenGlassIntroduction } from "./golden-glass-introduction";
-import { useProfile } from "@/context/profile-context";
 import { makeStyles } from "@/theme";
 // Six example stamps at their first milestones for the Passport introduction.
 const PREVIEW_STAMPS: {
@@ -30,22 +29,19 @@ export default function FeatureIntroductionScreen({
   feature: FeatureIntroduction;
 }) {
   const styles = useStyles();
-  const { profile } = useProfile();
   return (
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
     >
-      {feature === "passport" ? (
+      {feature === "passport" || feature === "rankings" ? (
         <>
           <View style={styles.educationIntro}>
-            <AppText variant="heading">
-              Every discovery builds your Passport.
-            </AppText>
+            <AppText variant="heading">Stamps build your Passport.</AppText>
             <AppText variant="body" tone="secondary">
-              Explore locations, Martini styles, and club milestones to earn
-              stamps. Each stamp permanently adds its listed points.
+              Complete your profile, save favorite places, and share reviews to
+              earn stamps. Each earned stamp adds its listed Passport points.
             </AppText>
           </View>
           <View style={styles.educationSection}>
@@ -67,9 +63,6 @@ export default function FeatureIntroductionScreen({
               ))}
             </View>
           </View>
-        </>
-      ) : feature === "rankings" ? (
-        <>
           <View style={styles.educationIntro}>
             <AppText variant="heading">Your points set your rank.</AppText>
             <AppText variant="body" tone="secondary">
@@ -85,10 +78,14 @@ export default function FeatureIntroductionScreen({
           </View>
         </>
       ) : feature === "regulars" ? (
-        <RegularsIntroduction
-          username={profile?.username ?? "You"}
-          avatarPath={profile?.avatar_url}
-        />
+        <View style={styles.educationIntro}>
+          <AppText variant="heading">Regulars at a venue</AppText>
+          <RegularsExplanation />
+          <AppText tone="secondary">
+            Your first Regular spot also earns a Passport stamp. Earned stamps
+            stay in your Passport when venue standings change.
+          </AppText>
+        </View>
       ) : (
         <GoldenGlassIntroduction />
       )}

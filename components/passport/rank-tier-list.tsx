@@ -9,8 +9,7 @@ import { RANK_TIERS } from "@/utils/ranking";
  * The rank ladder, one card per tier: the tier's animated ring around a
  * member glyph, its name, and the points that unlock it.
  *
- * Shared by the Passport info screen and the onboarding education step so
- * the club's ranks are always explained with one design.
+ * The combined Passport help screen keeps the club’s ranks in one place.
  */
 export function RankTierList({
   selectable = false,

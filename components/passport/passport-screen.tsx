@@ -12,12 +12,16 @@ import {
 import * as Haptics from "expo-haptics";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { AppText, PassportIcon } from "@/components/shared";
+import { AppText, PassportIcon, SegmentedControl } from "@/components/shared";
 import { PassportStamp } from "@/components/passport/passport-stamp";
 import { usePassport } from "@/hooks/usePassport";
 import { makeStyles, useTheme } from "@/theme";
 import { useNativeTabBarContentInset } from "@/utils/native-tab-bar-insets";
 import { getRankProgress } from "@/utils/ranking";
+import {
+  selectPassportStamps,
+  type PassportView,
+} from "@/utils/passport-browse";
 import { routes } from "@/utils/routes";
 
 const MARTINI_STYLE_HINTS: Record<string, string> = {
@@ -81,7 +85,19 @@ export default function PassportScreen() {
   }>();
   const isMemberView = Boolean(profileId);
   const ownerLabel = isMemberView ? `${username ?? "Member"}'s` : "Your";
-  const { passport, error, refresh } = usePassport(profileId);
+  const { passport, loading, error, refresh } = usePassport(profileId);
+  const [selection, setSelection] = useState<{
+    linkedStampKey?: string;
+    view: PassportView;
+  }>(() => ({ linkedStampKey: stampKey, view: stampKey ? "all" : "earned" }));
+  // A new stamp deep link must reveal its target even if the previous view
+  // filtered it out. Manual switching remains available after arrival.
+  const view =
+    selection.linkedStampKey === stampKey
+      ? selection.view
+      : stampKey
+        ? "all"
+        : "earned";
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const scrollRef = useRef<ScrollViewInstance>(null);
   const linkedGroupRef = useRef<HostInstance>(null);
@@ -97,7 +113,7 @@ export default function PassportScreen() {
       string,
       Map<string, NonNullable<typeof passport>["stamps"]>
     >();
-    for (const stamp of passport?.stamps ?? []) {
+    for (const stamp of selectPassportStamps(passport?.stamps ?? [], view)) {
       const sectionTitle = passportSection(stamp.metric, stamp.section);
       const section = result.get(sectionTitle) ?? new Map();
       section.set(stamp.title, [...(section.get(stamp.title) ?? []), stamp]);
@@ -106,7 +122,7 @@ export default function PassportScreen() {
     return [...result]
       .map(([title, groups]) => ({ title, groups: [...groups] }))
       .sort((a, b) => sectionRank(a.title) - sectionRank(b.title));
-  }, [passport]);
+  }, [passport, view]);
 
   // The native RefreshControl never fires under the native tab bar on SDK 57,
   // so the pull is detected from scroll offsets and answered with a floating
@@ -192,8 +208,8 @@ export default function PassportScreen() {
               ]}
               onPress={() => router.push(routes.passportInfo())}
               accessibilityRole="button"
-              accessibilityLabel="How Passport ranks work"
-              accessibilityHint="Explains Passport points and the avatar rings each rank unlocks"
+              accessibilityLabel="How your Passport works"
+              accessibilityHint="Explains stamps, points, and rank rings"
             >
               <Ionicons
                 name="information-circle-outline"
@@ -241,6 +257,53 @@ export default function PassportScreen() {
           </View>
           {error ? <AppText tone="danger">{error}</AppText> : null}
         </View>
+        <SegmentedControl
+          value={view}
+          options={[
+            { value: "earned", label: "Earned" },
+            { value: "next", label: "Next up" },
+            { value: "all", label: "All stamps" },
+          ]}
+          onChange={(nextView) =>
+            setSelection({ linkedStampKey: stampKey, view: nextView })
+          }
+          accessibilityLabel="Passport stamp view"
+        />
+        <AppText variant="caption" tone="secondary">
+          {view === "earned"
+            ? `${isMemberView ? "Their" : "Your"} collected stamps.`
+            : view === "next"
+              ? "Next milestones: the next unearned stamp in each achievement series."
+              : "The complete collection, including earned and locked stamps."}
+        </AppText>
+        {loading && !passport ? (
+          <ActivityIndicator
+            accessibilityLabel="Loading Passport"
+            color={colors.accent}
+          />
+        ) : null}
+        {!loading && !error && passport && sections.length === 0 ? (
+          <View style={styles.emptyState}>
+            <AppText variant="heading">
+              {view === "earned"
+                ? isMemberView
+                  ? "No stamps earned yet"
+                  : "Your first stamp is waiting"
+                : view === "next"
+                  ? "All milestones earned"
+                  : "No stamps available"}
+            </AppText>
+            <AppText tone="secondary">
+              {view === "earned"
+                ? isMemberView
+                  ? "Profile milestones, favorite places, and reviews can earn stamps."
+                  : "Profile milestones, favorite places, and reviews can earn stamps. Choose Next up to see where to start."
+                : view === "next"
+                  ? "You’ve completed every available milestone. Your collection is in Earned."
+                  : "Pull to refresh your Passport."}
+            </AppText>
+          </View>
+        ) : null}
         {sections.map((section) => (
           <View key={section.title} style={styles.section}>
             <View style={styles.sectionHeader}>
@@ -251,7 +314,9 @@ export default function PassportScreen() {
                 const containsLinkedStamp = stamps.some(
                   (stamp) => stamp.key === stampKey
                 );
-                const expanded = open[title] ?? containsLinkedStamp;
+                const groupKey = `${view}:${section.title}:${title}`;
+                const expanded =
+                  open[groupKey] ?? (containsLinkedStamp || view !== "all");
                 const isMartiniStyle =
                   stamps[0]?.metric === "type_reviews" ||
                   stamps[0]?.metric === "spirit_reviews";
@@ -286,17 +351,27 @@ export default function PassportScreen() {
                   >
                     <Pressable
                       onPress={() =>
-                        setOpen((value) => ({ ...value, [title]: !expanded }))
+                        setOpen((value) => ({
+                          ...value,
+                          [groupKey]: !expanded,
+                        }))
                       }
                       accessibilityRole="button"
                       accessibilityState={{ expanded }}
                     >
                       <View style={styles.groupHeader}>
                         <AppText variant="bodyStrong" style={styles.flex}>
-                          {displayTitle} · {currentCount}
+                          {displayTitle}
+                          {view === "earned"
+                            ? ` · ${stamps.length} earned`
+                            : view === "all"
+                              ? ` · ${currentCount}`
+                              : ""}
                         </AppText>
                         <AppText variant="label" style={styles.groupProgress}>
-                          {pointsEarned} pts
+                          {view === "next"
+                            ? `${stamps.length > 1 ? "From " : "+"}${Math.min(...stamps.map((stamp) => stamp.points))} pts`
+                            : `${pointsEarned} pts`}
                         </AppText>
                         <Ionicons
                           name={expanded ? "chevron-up" : "chevron-down"}
@@ -349,6 +424,12 @@ const useStyles = makeStyles((t) => ({
     paddingHorizontal: t.spacing.gutter,
     paddingTop: t.spacing.sm,
     gap: t.spacing.lg,
+  },
+  emptyState: {
+    padding: t.spacing.lg,
+    gap: t.spacing.sm,
+    borderRadius: t.radius.card,
+    backgroundColor: t.colors.surface,
   },
   intro: { gap: t.spacing.sm },
   introTitleRow: {

@@ -37,8 +37,8 @@ const HEADERLESS = new Set([
 
 const TITLES: Record<string, string> = {
   passport: "Martini Passport",
-  "passport-info": "Rankings",
-  "passport-stamps-info": "Martini Passport",
+  "passport-info": "How your Passport works",
+  "passport-stamps-info": "How your Passport works",
   "regulars-info": "Regulars",
   "users/[username]/followers": "Followers",
   "users/[username]/following": "Following",

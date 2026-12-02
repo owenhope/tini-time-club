@@ -396,7 +396,15 @@ const MemberProfile = () => {
         avatarLoading={avatarLoading}
         avatarError={avatarError}
         titleAction={settingsAction}
-        rankAction={<PassportEntry />}
+        rankAction={
+          <PassportEntry
+            previewPoints={
+              __DEV__ && rankPreviewOpen
+                ? rankPreview.passportPoints
+                : undefined
+            }
+          />
+        }
         below={
           <ProfileContentTabs activeTab={activeTab} onChange={setActiveTab} />
         }
@@ -544,7 +552,7 @@ const MemberProfile = () => {
             }
           >
             {
-              "Review the same place often to earn a spot among its top three Regulars."
+              "No Regular spots yet. At least two published reviews at a venue qualify you for its top three."
             }
           </ProfileEmptyState>
         }
