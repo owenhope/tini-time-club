@@ -48,7 +48,6 @@ export function GoogleAuth() {
         if (signInError) {
           throw new Error(`Authentication failed: ${signInError.message}`);
         }
-
       } else {
         throw new Error("No ID token present");
       }
