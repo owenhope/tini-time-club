@@ -183,7 +183,12 @@ export const routes = {
    */
   place: (
     placeId: string | number,
-    params?: { name: string; address: string }
+    params?: {
+      name?: string;
+      address?: string;
+      source?: "golden_glass";
+      journeyId?: string;
+    }
   ) =>
     (params
       ? ({

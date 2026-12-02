@@ -14,13 +14,18 @@ import {
 import { requestRatingAfterEngagement } from "@/services/ratingPrompt";
 
 import { v4 as uuidv4 } from "uuid";
-import { claimVenueSave, type VenueJourney } from "@/services/venueSaveJourney";
+import {
+  claimVenueSave,
+  parseVenueJourney,
+  type VenueJourney,
+} from "@/services/venueSaveJourney";
 import AnalyticService from "@/services/analyticsService";
 
 export function useLocationFavorite(
   locationId: string | number | undefined,
   enabled = true,
-  source: VenueJourney["journeySource"] = "venue"
+  source: VenueJourney["journeySource"] = "venue",
+  incomingJourneyId?: string
 ) {
   const { profile } = useProfile();
   const memberId = profile?.id;
@@ -28,8 +33,13 @@ export function useLocationFavorite(
   const { requireMembership } = useMembership();
   const id = locationId == null ? "" : String(locationId);
   const journey = useMemo<VenueJourney>(
-    () => ({ journeyId: uuidv4(), venueId: id, journeySource: source }),
-    [id, source]
+    () =>
+      parseVenueJourney({
+        journeyId: incomingJourneyId,
+        venueId: id,
+        journeySource: source,
+      }) ?? { journeyId: uuidv4(), venueId: id, journeySource: source },
+    [id, source, incomingJourneyId]
   );
   const recoveredJourney = useRef<{
     memberId: string;

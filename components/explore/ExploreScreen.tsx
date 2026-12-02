@@ -63,7 +63,8 @@ export default function ExploreScreen({
   );
   const { state: location, request: requestLocation } = useExploreLocation();
   const region = useExploreRegion(location, requestLocation, hasBeenFocused);
-  const displayedView: ExploreView = isMember ? view : "map";
+  const displayedView: ExploreView =
+    !isMember && view === "members" ? "map" : view;
   const activeListView: ExploreListView =
     displayedView === "members"
       ? "members"
@@ -89,7 +90,7 @@ export default function ExploreScreen({
   const handleViewChange = useCallback(
     (nextView: ExploreView) => {
       if (
-        nextView !== "map" &&
+        nextView === "members" &&
         !requireMembership(membershipIntentForView(nextView))
       ) {
         return;
@@ -100,10 +101,9 @@ export default function ExploreScreen({
   );
 
   // Deep links and restored route parameters must obey the same boundary as a
-  // tap. Keep Map rendered underneath the CTA so visitor-only sessions never
-  // mount or fetch either member discovery list.
+  // tap. Keep Map under the Members CTA; Golden Glass is a public preview.
   useEffect(() => {
-    if (isMember || view === "map") {
+    if (isMember || view !== "members") {
       promptedView.current = null;
       return;
     }

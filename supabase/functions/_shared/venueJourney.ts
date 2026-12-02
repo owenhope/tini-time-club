@@ -2,7 +2,7 @@
 export type VenueJourney = {
   journeyId: string;
   venueId: string;
-  journeySource: "venue" | "shared_venue";
+  journeySource: "venue" | "shared_venue" | "golden_glass";
 };
 export function parseVenueJourney(value: unknown): VenueJourney | null {
   if (!value || typeof value !== "object") return null;
@@ -20,7 +20,11 @@ export function parseVenueJourney(value: unknown): VenueJourney | null {
     !Number.isSafeInteger(Number(v.venueId))
   )
     return null;
-  if (v.journeySource !== "venue" && v.journeySource !== "shared_venue")
+  if (
+    v.journeySource !== "venue" &&
+    v.journeySource !== "shared_venue" &&
+    v.journeySource !== "golden_glass"
+  )
     return null;
   return {
     journeyId: v.journeyId,

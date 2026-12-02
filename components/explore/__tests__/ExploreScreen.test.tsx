@@ -191,7 +191,7 @@ describe("ExploreScreen", () => {
     expect(onViewChange).toHaveBeenCalledWith("golden-glass");
   });
 
-  it("keeps visitors on Map and gates the Golden Glass and Members views", () => {
+  it("allows visitor Golden Glass taps while keeping Members gated", () => {
     mockIsMember = false;
     mockRequireMembership.mockReturnValue(false);
     const onViewChange = jest.fn();
@@ -206,9 +206,10 @@ describe("ExploreScreen", () => {
       "SegmentedControl" as React.ElementType
     );
 
-    act(() => toggle.props.onChange("places"));
-    expect(mockRequireMembership).toHaveBeenLastCalledWith("golden-glass");
-    expect(onViewChange).not.toHaveBeenCalled();
+    act(() => toggle.props.onChange("golden-glass"));
+    expect(mockRequireMembership).not.toHaveBeenCalled();
+    expect(onViewChange).toHaveBeenCalledWith("golden-glass");
+    onViewChange.mockClear();
 
     act(() => toggle.props.onChange("members"));
     expect(mockRequireMembership).toHaveBeenLastCalledWith("members-directory");
@@ -251,5 +252,24 @@ describe("ExploreScreen", () => {
       );
     });
     expect(mockRequireMembership).toHaveBeenCalledTimes(1);
+  });
+  it("allows a visitor Golden Glass deep link without fetching Members", () => {
+    mockIsMember = false;
+    mockRequireMembership.mockReturnValue(false);
+    act(() => {
+      renderer = create(
+        <ExploreScreen
+          view="golden-glass"
+          onViewChange={jest.fn()}
+          mapFocus={{}}
+        />
+      );
+    });
+    expect(mockRequireMembership).not.toHaveBeenCalled();
+    const lists = renderer!.root.findByType(
+      "ExploreLists" as React.ElementType
+    );
+    expect(lists.props.enabled).toBe(true);
+    expect(lists.props.activeView).toBe("golden-glass");
   });
 });

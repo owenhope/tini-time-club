@@ -20,17 +20,21 @@ export interface GoldenGlassRecipient {
 }
 
 export async function getGoldenGlassRecipients(
-  regionId: number
+  regionId: number,
+  { visitor = false }: { visitor?: boolean } = {}
 ): Promise<GoldenGlassRecipient[]> {
-  const { data, error } = await supabase.rpc("get_golden_glass_v1", {
-    p_region_id: regionId,
-  });
+  const { data, error } = await supabase.rpc(
+    visitor ? "get_public_golden_glass_v1" : "get_golden_glass_v1",
+    {
+      p_region_id: regionId,
+    }
+  );
   if (error) throw error;
 
   const rows = (data ?? []) as any[];
-  const regulars = await getRegularsByLocation(
-    rows.map((row) => Number(row.location_id))
-  );
+  const regulars = visitor
+    ? new Map<string, Regular[]>()
+    : await getRegularsByLocation(rows.map((row) => Number(row.location_id)));
 
   return rows.map((row) => ({
     regionId: Number(row.region_id),

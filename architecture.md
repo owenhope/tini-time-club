@@ -177,7 +177,7 @@ first, then `app-events`, then the app update. Older clients remain supported.
 
 Venue views, visitor save requests, membership gates, authentication/onboarding,
 and save attempts/outcomes can share a random `journey_id`, numeric `venue_id`,
-and allowlisted `journey_source` (`venue` or `shared_venue`). The client and
+and allowlisted `journey_source` (`venue`, `shared_venue`, or `golden_glass`). The client and
 `app-events` share the same decoder; arbitrary properties remain excluded.
 Public venue pages mark their installed-app links as `shared_venue`. This is
 client-reported attribution, not verified acquisition or deferred install linking.
@@ -206,6 +206,30 @@ Deploy `20261202204853_venue_save_journey.sql` before `app-events`, then the app
 and public website changes. Old clients remain valid with null journey columns.
 The migration adds no public grants or changes to favorite-write authorization.
 Installation-to-venue recovery remains out of scope.
+
+### Golden Glass visitor preview
+
+Explore allows Map and Golden Glass without membership; Members remains gated
+on taps and deep links. Anonymous Golden Glass reads use the narrow
+`get_public_golden_glass_v1` RPC: at most ten current snapshot entries, in rank
+order, filtered to enabled regions and currently eligible venues. It exposes
+venue details and aggregate ratings/reviewer counts, with no member identities,
+review images, or internal weighted score. Member reads keep their existing RPC
+and Regulars enrichment. Visitor cards never render Regulars, including cached
+rows from a previously signed-in render. Raw snapshot tables stay private.
+
+Ranking rules are unchanged. The refresh function explicitly revokes PUBLIC,
+anon, and authenticated execution, grants service_role, and no longer exempts
+`current_user = postgres` inside its SECURITY DEFINER body. Database-owner
+scheduled refreshes with no caller JWT retain their existing execution path.
+
+List success, empty, and failure events distinguish an open from usable content.
+A venue selection creates a journey ID with source `golden_glass`, passed to the
+venue screen and then through the existing signup/save recovery. These remain
+client-reported, best-effort events; measure signup and first save separately.
+Deploy the pending venue-journey migration before the Golden Glass preview
+migration, then the updated app-events function, then the app. Production is
+held for the coordinated iOS/Android release.
 
 ## Release topology: Supabase branches, EAS builds, and OTA
 

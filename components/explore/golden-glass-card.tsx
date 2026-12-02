@@ -28,6 +28,15 @@ export function GoldenGlassCard({
     : item.address
       ? formatCityRegion(stripNameFromAddress(item.venueName, item.address))
       : null;
+  const count = reviewCount ?? item.distinctReviewers;
+  const countLabel =
+    reviewCount == null
+      ? count === 1
+        ? "reviewer"
+        : "reviewers"
+      : count === 1
+        ? "review"
+        : "reviews";
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
@@ -70,8 +79,10 @@ export function GoldenGlassCard({
             "Overall " +
             formatRating(item.rawOverall) +
             " from " +
-            (reviewCount ?? item.distinctReviewers) +
-            " reviews."
+            count +
+            " " +
+            countLabel +
+            "."
           }
         >
           <View style={styles.metricBlock}>
@@ -87,10 +98,7 @@ export function GoldenGlassCard({
               </View>
             </View>
             <Text style={styles.reviewCount} numberOfLines={1}>
-              {reviewCount ?? item.distinctReviewers}{" "}
-              {(reviewCount ?? item.distinctReviewers) === 1
-                ? "review"
-                : "reviews"}
+              {count} {countLabel}
             </Text>
           </View>
           {item.regulars.length > 0 ? (

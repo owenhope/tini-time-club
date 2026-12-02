@@ -13,6 +13,10 @@ const CORS_HEADERS = {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED_EVENTS = new Set([
+  "golden_glass_loaded",
+  "golden_glass_empty",
+  "golden_glass_load_failed",
+  "golden_glass_venue_selected",
   "venue_viewed",
   "venue_save_requested",
   "venue_save_resumed",

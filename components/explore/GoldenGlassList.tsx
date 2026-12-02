@@ -19,6 +19,10 @@ import {
   type GoldenGlassRecipient,
 } from "@/services/goldenGlassService";
 
+import { useMembership } from "@/context/membership-context";
+import AnalyticService from "@/services/analyticsService";
+import { v4 as uuidv4 } from "uuid";
+
 export default function GoldenGlassList({
   enabled,
   regionId,
@@ -31,6 +35,8 @@ export default function GoldenGlassList({
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
+  const { isMember } = useMembership();
+  const [retry, setRetry] = useState(0);
   const nativeTabBarInset = useNativeTabBarContentInset();
   const [rows, setRows] = useState<GoldenGlassRecipient[]>([]);
   const [loading, setLoading] = useState(false);
@@ -43,15 +49,21 @@ export default function GoldenGlassList({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setFailed(false);
-    void getGoldenGlassRecipients(regionId)
+    void getGoldenGlassRecipients(regionId, { visitor: !isMember })
       .then((next) => {
-        if (active) setRows(next);
+        if (active) {
+          setRows(next);
+          void AnalyticService.capture(
+            next.length ? "golden_glass_loaded" : "golden_glass_empty"
+          );
+        }
       })
       .catch((error) => {
         reportError("Unable to load Golden Glass:", error);
         if (active) {
           setRows([]);
           setFailed(true);
+          void AnalyticService.capture("golden_glass_load_failed");
         }
       })
       .finally(() => {
@@ -60,12 +72,22 @@ export default function GoldenGlassList({
     return () => {
       active = false;
     };
-  }, [enabled, regionId]);
+  }, [enabled, regionId, isMember, retry]);
 
   const renderItem = ({ item }: { item: GoldenGlassRecipient }) => (
     <GoldenGlassCard
-      item={item}
-      onPress={() => router.push(routes.place(item.locationId))}
+      item={isMember ? item : { ...item, regulars: [] }}
+      onPress={() => {
+        const journeyId = uuidv4();
+        void AnalyticService.capture("golden_glass_venue_selected", {
+          journeyId,
+          venueId: String(item.locationId),
+          journeySource: "golden_glass",
+        });
+        router.push(
+          routes.place(item.locationId, { source: "golden_glass", journeyId })
+        );
+      }}
     />
   );
 
@@ -109,7 +131,17 @@ export default function GoldenGlassList({
       <ActivityIndicator color={colors.awardGold} />
     </View>
   ) : failed ? (
-    <EmptyState message="Golden Glass is taking a quick pause. Try again shortly." />
+    <View>
+      <EmptyState message="Golden Glass is taking a quick pause." />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Retry Golden Glass"
+        onPress={() => setRetry((value) => value + 1)}
+        style={styles.state}
+      >
+        <Text style={styles.stateText}>Try again</Text>
+      </Pressable>
+    </View>
   ) : (
     <EmptyState message="No locations qualify for Golden Glass here yet." />
   );

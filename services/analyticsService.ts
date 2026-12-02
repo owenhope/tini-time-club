@@ -19,6 +19,10 @@ import { supabase } from "@/utils/supabase";
  */
 
 export type AnalyticEventType =
+  | "golden_glass_loaded"
+  | "golden_glass_empty"
+  | "golden_glass_load_failed"
+  | "golden_glass_venue_selected"
   | "venue_viewed"
   | "venue_save_requested"
   | "venue_save_resumed"

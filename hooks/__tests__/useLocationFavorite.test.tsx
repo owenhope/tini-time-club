@@ -19,6 +19,9 @@ const mockCapture = jest.fn();
 let mockComplete = true;
 jest.mock("@/services/venueSaveJourney", () => ({
   claimVenueSave: (...args: unknown[]) => mockClaim(...args),
+  parseVenueJourney: jest.requireActual(
+    "../../supabase/functions/_shared/venueJourney"
+  ).parseVenueJourney,
 }));
 jest.mock("@/services/analyticsService", () => ({
   __esModule: true,

@@ -54,3 +54,9 @@ it("rejects malformed context and strips arbitrary private properties", () => {
   ])
     expect(parseVenueJourney(value)).toBeNull();
 });
+
+it("retains Golden Glass attribution through persisted signup recovery", async () => {
+  const golden = { ...journey, journeySource: "golden_glass" as const };
+  await rememberVenueSave(golden);
+  expect(await claimVenueSave("42")).toEqual(golden);
+});

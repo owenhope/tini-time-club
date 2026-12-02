@@ -127,7 +127,12 @@ const Location = () => {
   const favorite = useLocationFavorite(
     selectedLocation?.id ?? locationIdParam,
     true,
-    params.source === "shared_venue" ? "shared_venue" : "venue"
+    params.source === "shared_venue"
+      ? "shared_venue"
+      : params.source === "golden_glass"
+        ? "golden_glass"
+        : "venue",
+    typeof params.journeyId === "string" ? params.journeyId : undefined
   );
   const trackedJourney = useRef<string | null>(null);
   useEffect(() => {

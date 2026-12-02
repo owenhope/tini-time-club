@@ -5,6 +5,15 @@ import GoldenGlassList from "@/components/explore/GoldenGlassList";
 
 const mockGetGoldenGlassRecipients = jest.fn();
 const mockPush = jest.fn();
+let mockIsMember = true;
+const mockCapture = jest.fn();
+jest.mock("@/context/membership-context", () => ({
+  useMembership: () => ({ isMember: mockIsMember }),
+}));
+jest.mock("@/services/analyticsService", () => ({
+  __esModule: true,
+  default: { capture: (...args: unknown[]) => mockCapture(...args) },
+}));
 
 jest.mock("@/services/goldenGlassService", () => ({
   getGoldenGlassRecipients: (...args: unknown[]) =>
@@ -72,6 +81,8 @@ describe("GoldenGlassList", () => {
   beforeEach(() => {
     mockGetGoldenGlassRecipients.mockReset();
     mockPush.mockReset();
+    mockIsMember = true;
+    mockCapture.mockClear();
   });
 
   afterEach(() => {
@@ -160,5 +171,59 @@ describe("GoldenGlassList", () => {
     expect(mockPush).toHaveBeenCalledWith("/golden-glass-info");
 
     act(() => headerRenderer.unmount());
+  });
+  it("uses the public loader, hides cached Regulars and carries the selected journey", async () => {
+    mockIsMember = false;
+    const row = { locationId: 42, regulars: [{ profile_id: "private" }] };
+    mockGetGoldenGlassRecipients.mockResolvedValue([row]);
+    await act(async () => {
+      renderer = create(
+        <GoldenGlassList enabled regionId={1} regionName="Vancouver" />
+      );
+    });
+    expect(mockGetGoldenGlassRecipients).toHaveBeenCalledWith(1, {
+      visitor: true,
+    });
+    const list = renderer!.root.findByType(FlatList);
+    const card = list.props.renderItem({ item: row });
+    expect(card.props.item.regulars).toEqual([]);
+    act(() => card.props.onPress());
+    const params = mockPush.mock.calls[0][0].params;
+    expect(params).toEqual(
+      expect.objectContaining({
+        place: 42,
+        source: "golden_glass",
+        journeyId: expect.any(String),
+      })
+    );
+    expect(mockCapture).toHaveBeenCalledWith("golden_glass_venue_selected", {
+      journeyId: params.journeyId,
+      venueId: "42",
+      journeySource: "golden_glass",
+    });
+    expect(mockCapture).toHaveBeenCalledWith("golden_glass_loaded");
+  });
+  it("distinguishes a failed request from an empty region and allows retry", async () => {
+    mockGetGoldenGlassRecipients
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce([]);
+    await act(async () => {
+      renderer = create(
+        <GoldenGlassList enabled regionId={1} regionName="Vancouver" />
+      );
+    });
+    expect(mockCapture).toHaveBeenCalledWith("golden_glass_load_failed");
+    const list = renderer!.root.findByType(FlatList);
+    let empty!: ReactTestRenderer;
+    await act(async () => {
+      empty = create(list.props.ListEmptyComponent);
+    });
+    await act(async () =>
+      empty.root
+        .findByProps({ accessibilityLabel: "Retry Golden Glass" })
+        .props.onPress()
+    );
+    expect(mockCapture).toHaveBeenCalledWith("golden_glass_empty");
+    act(() => empty.unmount());
   });
 });
