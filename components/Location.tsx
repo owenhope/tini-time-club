@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { Pressable, View, Text } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import FavoriteSaveConfirmation from "@/components/FavoriteSaveConfirmation";
 import ReviewGrid from "@/components/ReviewGrid";
 import LocationViewCount from "@/components/LocationViewCount";
 import { useLocationFavorite } from "@/hooks/useLocationFavorite";
@@ -131,7 +132,10 @@ const Location = () => {
       ? "shared_venue"
       : params.source === "golden_glass"
         ? "golden_glass"
-        : "venue",
+        : params.source === "favorites_own" ||
+            params.source === "favorites_other"
+          ? params.source
+          : "venue",
     typeof params.journeyId === "string" ? params.journeyId : undefined
   );
   const trackedJourney = useRef<string | null>(null);
@@ -729,6 +733,12 @@ const Location = () => {
           </View>
         }
       />
+      {favorite.confirmation ? (
+        <FavoriteSaveConfirmation
+          journey={favorite.confirmation}
+          onDismiss={favorite.dismissConfirmation}
+        />
+      ) : null}
       {regularsOpen && regularPreview.length > 0 ? (
         <RegularsSlider
           regulars={regularPreview}

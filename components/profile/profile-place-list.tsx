@@ -6,16 +6,24 @@ import { makeStyles } from "@/theme";
 
 type Place = React.ComponentProps<typeof RegularPlaceRow>["place"];
 
-export default function ProfilePlaceList<T extends Place>(
-  props: Omit<FlatListProps<T>, "renderItem">
-) {
+export default function ProfilePlaceList<T extends Place>({
+  onPlacePress,
+  ...props
+}: Omit<FlatListProps<T>, "renderItem"> & {
+  onPlacePress?: (place: T) => void;
+}) {
   const styles = useStyles();
   const inset = useNativeTabBarContentInset();
   return (
     <FlatList
       {...props}
       keyExtractor={(place) => String(place.location_id)}
-      renderItem={({ item }) => <RegularPlaceRow place={item} />}
+      renderItem={({ item }) => (
+        <RegularPlaceRow
+          place={item}
+          onPress={onPlacePress ? () => onPlacePress(item) : undefined}
+        />
+      )}
       ListHeaderComponentStyle={styles.header}
       contentContainerStyle={{ paddingBottom: inset }}
       scrollEventThrottle={16}

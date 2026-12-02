@@ -19,6 +19,11 @@ import { supabase } from "@/utils/supabase";
  */
 
 export type AnalyticEventType =
+  | "favorite_save_confirmation_shown"
+  | "favorites_shortcut_opened"
+  | "favorites_own_opened"
+  | "favorites_other_opened"
+  | "favorites_venue_opened"
   | "golden_glass_loaded"
   | "golden_glass_empty"
   | "golden_glass_load_failed"

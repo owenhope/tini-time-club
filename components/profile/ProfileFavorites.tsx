@@ -5,7 +5,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { AppText } from "@/components/shared";
 import { Ionicons } from "@expo/vector-icons";
 import ProfilePlaceList from "@/components/profile/profile-place-list";
@@ -18,6 +18,10 @@ import {
 import { useProfile } from "@/context/profile-context";
 import { makeStyles, useTheme } from "@/theme";
 
+import { v4 as uuidv4 } from "uuid";
+import { routes } from "@/utils/routes";
+import AnalyticService from "@/services/analyticsService";
+
 export default function ProfileFavorites({
   profileId,
   header,
@@ -28,6 +32,7 @@ export default function ProfileFavorites({
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }) {
   const styles = useStyles();
+  const router = useRouter();
   const viewerId = useProfile().profile?.id;
   const key = `${viewerId}:${profileId}`;
   const { colors } = useTheme();
@@ -90,17 +95,34 @@ export default function ProfileFavorites({
 
   useFocusEffect(
     useCallback(() => {
+      if (viewerId && profileId)
+        void AnalyticService.capture(
+          viewerId === profileId
+            ? "favorites_own_opened"
+            : "favorites_other_opened"
+        );
       void load();
       return () => {
         request.current++;
         pending.current = false;
       };
-    }, [load])
+    }, [load, viewerId, profileId])
   );
 
   return (
     <ProfilePlaceList
       data={current && viewerId ? result.items : []}
+      onPlacePress={(place) => {
+        const journeyId = uuidv4();
+        const source =
+          viewerId === profileId ? "favorites_own" : "favorites_other";
+        void AnalyticService.capture("favorites_venue_opened", {
+          journeyId,
+          venueId: String(place.location_id),
+          journeySource: source,
+        });
+        router.push(routes.place(place.location_id, { source, journeyId }));
+      }}
       ListHeaderComponent={header}
       ListEmptyComponent={
         !loading && !error ? (

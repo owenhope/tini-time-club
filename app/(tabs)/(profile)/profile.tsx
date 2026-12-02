@@ -65,6 +65,7 @@ const MemberProfile = () => {
   const params = useLocalSearchParams<{
     screenshotSeed?: string;
     tab?: ProfileContentTab;
+    favoritesOpenId?: string;
   }>();
   // One value for both halves of the crossfade: header A fades out on it as
   // the identity block scrolls away, header B fades in on the same number.
@@ -76,6 +77,16 @@ const MemberProfile = () => {
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [avatarLoading, setAvatarLoading] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<ProfileContentTab>("reviews");
+  const handledFavoritesOpen = useRef<string | null>(null);
+  useFocusEffect(
+    React.useCallback(() => {
+      if (params.tab !== "favorites") return;
+      const request = params.favoritesOpenId ?? "favorites";
+      if (handledFavoritesOpen.current === request) return;
+      handledFavoritesOpen.current = request;
+      setActiveTab("favorites");
+    }, [params.tab, params.favoritesOpenId])
+  );
   const [rankPreviewIndex, setRankPreviewIndex] = useState(0);
   const handledScreenshotProfileRefreshRef = useRef(false);
   // The swatches are a ring-colour checker, not a feature. They stay out of

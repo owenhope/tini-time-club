@@ -2,7 +2,12 @@
 export type VenueJourney = {
   journeyId: string;
   venueId: string;
-  journeySource: "venue" | "shared_venue" | "golden_glass";
+  journeySource:
+    | "venue"
+    | "shared_venue"
+    | "golden_glass"
+    | "favorites_own"
+    | "favorites_other";
 };
 export function parseVenueJourney(value: unknown): VenueJourney | null {
   if (!value || typeof value !== "object") return null;
@@ -23,7 +28,9 @@ export function parseVenueJourney(value: unknown): VenueJourney | null {
   if (
     v.journeySource !== "venue" &&
     v.journeySource !== "shared_venue" &&
-    v.journeySource !== "golden_glass"
+    v.journeySource !== "golden_glass" &&
+    v.journeySource !== "favorites_own" &&
+    v.journeySource !== "favorites_other"
   )
     return null;
   return {

@@ -231,6 +231,26 @@ Deploy the pending venue-journey migration before the Golden Glass preview
 migration, then the updated app-events function, then the app. Production is
 held for the coordinated iOS/Android release.
 
+### Following through after a save
+
+A confirmed favorite write shows a dismissible venue-screen confirmation, including
+signup recovery. Reads of already-saved venues do not announce a new save. The
+confirmation links to the existing Profile Favorites tab using a fresh request
+ID; the profile consumes each request once so later manual tab changes are kept.
+Dismissal does not remove a favorite. Eligible rating requests wait until the
+confirmation is dismissed or its shortcut is used, so they do not cover it.
+Blur, venue/account changes, and confirmed
+removal clear or hide the confirmation.
+
+`favorite_save_confirmation_shown` and `favorites_shortcut_opened` carry the
+save journey. `favorites_own_opened` and `favorites_other_opened` distinguish list
+opens without exposing the viewed profile ID. `favorites_venue_opened` creates a
+new journey with source `favorites_own` or `favorites_other` and carries it into
+the venue view. These events report navigation, not a physical visit or proof
+of retention; the legacy `profile_favorites_open` remains for older reports.
+Deploy the additive `favorites_follow_through` migration after the Golden Glass
+preview migration, then app-events, then the app. Production remains on hold.
+
 ## Release topology: Supabase branches, EAS builds, and OTA
 
 The release topology has two Supabase branches/backends and three app release

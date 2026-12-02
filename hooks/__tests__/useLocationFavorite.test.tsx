@@ -96,6 +96,9 @@ it("serializes rapid taps and waits for a confirmed save", async () => {
   expect(latest.saved).toBe(false);
   await act(async () => finish(true));
   expect(latest.saved).toBe(true);
+  expect(latest.confirmation?.venueId).toBe("1");
+  expect(mockRequestRating).not.toHaveBeenCalled();
+  act(() => latest.dismissConfirmation());
   expect(mockRequestRating).toHaveBeenCalledTimes(1);
 });
 
@@ -178,6 +181,7 @@ it("resumes the original save explicitly after onboarding, even if already saved
   expect(mockSave).toHaveBeenCalledWith("1", true, journey);
   expect(latest.saved).toBe(true);
   expect(mockCapture).toHaveBeenCalledWith("venue_save_resumed", journey);
+  expect(latest.confirmation).toEqual(journey);
 });
 it("does not claim or save until onboarding is complete", async () => {
   mockComplete = false;
@@ -196,9 +200,29 @@ it("shows a retry path after a failed resumed save", async () => {
   });
   expect(latest.saved).toBeNull();
   expect(latest.needsRetry).toBe(true);
+  expect(latest.confirmation).toBeNull();
   expect(alert).toHaveBeenCalled();
   await act(async () => latest.toggle()); // reload confirmed state
   await act(async () => latest.toggle()); // explicit retry
   expect(mockSave).toHaveBeenLastCalledWith("1", true, journey);
+  expect(latest.saved).toBe(true);
+});
+
+it("does not announce an existing favorite and dismisses confirmation without removing the save", async () => {
+  mockRead.mockResolvedValue(true);
+  await act(async () => {
+    renderer = create(<Harness id={1} />);
+  });
+  expect(latest.confirmation).toBeNull();
+  await act(async () => latest.toggle());
+  expect(latest.confirmation).toBeNull();
+  mockSave.mockResolvedValue(true);
+  // Use a fresh unsaved venue to show a confirmed save.
+  mockRead.mockResolvedValue(false);
+  await act(async () => renderer.update(<Harness id={2} />));
+  await act(async () => latest.toggle());
+  expect(latest.confirmation?.venueId).toBe("2");
+  act(() => latest.dismissConfirmation());
+  expect(latest.confirmation).toBeNull();
   expect(latest.saved).toBe(true);
 });

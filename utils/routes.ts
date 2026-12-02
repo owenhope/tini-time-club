@@ -113,6 +113,11 @@ export const routes = {
 
   /** Own profile tab. */
   profile: () => "/profile" as const satisfies Href,
+  favorites: (openId: string) =>
+    ({
+      pathname: "/profile",
+      params: { tab: "favorites", favoritesOpenId: openId },
+    }) as const satisfies Href,
 
   /** The signed-in member's Martini Passport. */
   passport: (params?: PassportParams) =>
@@ -186,7 +191,7 @@ export const routes = {
     params?: {
       name?: string;
       address?: string;
-      source?: "golden_glass";
+      source?: "golden_glass" | "favorites_own" | "favorites_other";
       journeyId?: string;
     }
   ) =>

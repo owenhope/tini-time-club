@@ -45,6 +45,15 @@ export function useLocationFavorite(
     memberId: string;
     journey: VenueJourney;
   } | null>(null);
+  const [confirmation, setConfirmation] = useState<{
+    key: string;
+    journey: VenueJourney;
+    requestRating: boolean;
+  } | null>(null);
+  const dismissConfirmation = useCallback(() => {
+    if (confirmation?.requestRating) void requestRatingAfterEngagement();
+    setConfirmation(null);
+  }, [confirmation]);
   const epoch = useRef(0);
   const pending = useRef(false);
   const [state, setState] = useState<{
@@ -72,6 +81,8 @@ export function useLocationFavorite(
         void AnalyticService.capture("venue_save_resumed", resumed);
         try {
           saved = await setLocationFavorite(id, true, resumed);
+          if (request === epoch.current && saved)
+            setConfirmation({ key, journey: resumed, requestRating: false });
         } catch (error) {
           Alert.alert(
             "Couldn’t save this place",
@@ -94,6 +105,7 @@ export function useLocationFavorite(
     useCallback(() => {
       void refresh();
       return () => {
+        setConfirmation(null);
         epoch.current++;
         pending.current = false;
       };
@@ -133,7 +145,19 @@ export function useLocationFavorite(
       rememberFavorite(memberId, id, confirmed);
       if (request === epoch.current)
         setState({ key, saved: confirmed, busy: false });
-      if (confirmed && !saved) void requestRatingAfterEngagement();
+      if (request === epoch.current) {
+        if (confirmed && !saved)
+          setConfirmation({
+            key,
+            requestRating: true,
+            journey:
+              recoveredJourney.current?.memberId === memberId &&
+              recoveredJourney.current.journey.venueId === id
+                ? recoveredJourney.current.journey
+                : journey,
+          });
+        else if (!confirmed) setConfirmation(null);
+      }
     } catch {
       if (request === epoch.current) {
         setState({ key, saved, busy: false });
@@ -154,6 +178,8 @@ export function useLocationFavorite(
     journey,
   ]);
   return {
+    confirmation: confirmation?.key === key ? confirmation.journey : null,
+    dismissConfirmation,
     journey,
     saved,
     busy,

@@ -16,7 +16,10 @@ type PlaceSummary = Omit<ProfileRegularPlace, "rank" | "review_count"> & {
   review_count?: number;
 };
 
-const RegularPlaceRow: React.FC<{ place: PlaceSummary }> = ({ place }) => {
+const RegularPlaceRow: React.FC<{
+  place: PlaceSummary;
+  onPress?: () => void;
+}> = ({ place, onPress }) => {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
@@ -28,7 +31,7 @@ const RegularPlaceRow: React.FC<{ place: PlaceSummary }> = ({ place }) => {
 
   return (
     <Pressable
-      onPress={() => router.push(routes.place(place.location_id))}
+      onPress={onPress ?? (() => router.push(routes.place(place.location_id)))}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       accessibilityRole="link"
       accessibilityLabel={
