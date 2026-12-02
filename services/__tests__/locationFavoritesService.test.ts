@@ -33,7 +33,10 @@ it("saves an explicit state without allowing a caller-supplied member identity",
     p_saved: true,
   });
   expect(mockPassport).toHaveBeenCalledTimes(1);
-  expect(AnalyticService.capture).toHaveBeenCalledWith("favorite_saved");
+  expect(AnalyticService.capture).toHaveBeenCalledWith(
+    "favorite_saved",
+    undefined
+  );
 });
 it("does not turn a Passport refresh failure into a failed save", async () => {
   mockRpc.mockResolvedValue({ data: true, error: null });
@@ -44,7 +47,10 @@ it("propagates failed writes and unknown status instead of guessing", async () =
   mockRpc.mockResolvedValue({ data: null, error: new Error("denied") });
   await expect(setLocationFavorite(42, true)).rejects.toThrow("denied");
   expect(mockPassport).not.toHaveBeenCalled();
-  expect(AnalyticService.capture).not.toHaveBeenCalled();
+  expect(AnalyticService.capture).toHaveBeenCalledWith(
+    "favorite_save_failed",
+    undefined
+  );
   mockRpc.mockResolvedValue({ data: null, error: null });
   await expect(getLocationFavorite(42)).rejects.toThrow("unavailable");
 });

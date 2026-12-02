@@ -173,6 +173,40 @@ events alone are not proof of abandonment; compare the same account cohort and
 environment with persisted profile/EULA state. Deploy the acquisition migration
 first, then `app-events`, then the app update. Older clients remain supported.
 
+### Venue save journeys
+
+Venue views, visitor save requests, membership gates, authentication/onboarding,
+and save attempts/outcomes can share a random `journey_id`, numeric `venue_id`,
+and allowlisted `journey_source` (`venue` or `shared_venue`). The client and
+`app-events` share the same decoder; arbitrary properties remain excluded.
+Public venue pages mark their installed-app links as `shared_venue`. This is
+client-reported attribution, not verified acquisition or deferred install linking.
+
+The membership gate persists a save only when the visitor chooses to continue.
+`venueSaveJourney` stores it independently of the consumed navigation return,
+with the same 30-minute expiry. Once the matching venue is focused and onboarding
+is complete, the favorite hook claims the intent once and explicitly saves
+`true` through the existing authenticated RPC. An existing favorite is never
+removed. Sign-out clears the intent. A failed resumed write shows a retry message;
+manual retries in that screen retain the original journey. Closing the app after
+claim but before the write completes can lose automatic recovery; re-opening does
+not silently replay an already-consumed action.
+
+Track `venue_viewed` → `venue_save_requested` → `membership_auth_started` →
+`auth_signup`/`auth_login` → `onboarding_completed` (new/incomplete profiles) →
+`venue_save_resumed` → `favorite_save_started` → `favorite_saved` or
+`favorite_save_failed`. Returning complete members skip onboarding. Group by
+journey and environment, not just installation, and deduplicate success by member
+when reporting first save. A save confirmation may refer to an already-saved
+venue; it is not itself proof of a first-ever favorite. Events remain best-effort;
+receipt timestamps may differ from action order. Missing events are not proven
+abandonment, and expiry/sign-out intentionally end context propagation.
+
+Deploy `20261202204853_venue_save_journey.sql` before `app-events`, then the app
+and public website changes. Old clients remain valid with null journey columns.
+The migration adds no public grants or changes to favorite-write authorization.
+Installation-to-venue recovery remains out of scope.
+
 ## Release topology: Supabase branches, EAS builds, and OTA
 
 The release topology has two Supabase branches/backends and three app release

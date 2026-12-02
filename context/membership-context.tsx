@@ -5,11 +5,16 @@ import { routes } from "@/utils/routes";
 import type { MembershipIntent } from "@/utils/membership";
 import AnalyticService from "@/services/analyticsService";
 
+import type { VenueJourney } from "@/services/venueSaveJourney";
+
 interface MembershipContextValue {
   isMember: boolean;
   /** Returns true for a member; otherwise presents the contextual join CTA. */
-  requireMembership: (intent: MembershipIntent) => boolean;
-  openMembership: (intent: MembershipIntent) => void;
+  requireMembership: (
+    intent: MembershipIntent,
+    journey?: VenueJourney
+  ) => boolean;
+  openMembership: (intent: MembershipIntent, journey?: VenueJourney) => void;
 }
 
 const MembershipContext = createContext<MembershipContextValue | undefined>(
@@ -27,7 +32,7 @@ export function MembershipProvider({
   const lastOpenedAtRef = useRef(0);
 
   const openMembership = useCallback(
-    (intent: MembershipIntent) => {
+    (intent: MembershipIntent, journey?: VenueJourney) => {
       // One sheet, ever: a double-tap on a gated control (or two gated
       // actions firing in the same gesture) must not stack a second sheet.
       // The pathname check covers an already-presented sheet; the timestamp
@@ -43,11 +48,13 @@ export function MembershipProvider({
       AnalyticService.capture("membership_gate_opened", {
         intent,
         source_path: pathname,
+        ...journey,
       });
       router.push(
         routes.membership({
           intent,
-          returnTo: pathname,
+          returnTo: journey ? `/places/${journey.venueId}` : pathname,
+          ...journey,
         })
       );
     },
@@ -55,9 +62,9 @@ export function MembershipProvider({
   );
 
   const requireMembership = useCallback(
-    (intent: MembershipIntent) => {
+    (intent: MembershipIntent, journey?: VenueJourney) => {
       if (profile) return true;
-      openMembership(intent);
+      openMembership(intent, journey);
       return false;
     },
     [openMembership, profile]

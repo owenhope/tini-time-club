@@ -1,3 +1,4 @@
+import { clearVenueSave } from "@/services/venueSaveJourney";
 import authCache from "@/utils/authCache";
 import { clearMemberPoints } from "@/utils/memberPoints";
 import imageCache from "@/utils/imageCache";
@@ -18,6 +19,7 @@ import { reportError } from "@/utils/log";
 export const clearUserCaches = async (): Promise<void> => {
   clearMemberPoints();
   await Promise.allSettled([
+    clearVenueSave(),
     authCache.invalidateCache(),
     databaseService.clearAllCaches(),
     imageCache.clearCache(),

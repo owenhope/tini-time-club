@@ -14,13 +14,31 @@ jest.mock("@/services/ratingPrompt", () => ({
 const mockRead = jest.fn();
 const mockSave = jest.fn();
 const mockGate = jest.fn();
+const mockClaim = jest.fn();
+const mockCapture = jest.fn();
+let mockComplete = true;
+jest.mock("@/services/venueSaveJourney", () => ({
+  claimVenueSave: (...args: unknown[]) => mockClaim(...args),
+}));
+jest.mock("@/services/analyticsService", () => ({
+  __esModule: true,
+  default: { capture: (...args: unknown[]) => mockCapture(...args) },
+}));
 let mockMember: string | undefined = "member";
 jest.mock("@/services/locationFavoritesService", () => ({
   getLocationFavorite: (...args: unknown[]) => mockRead(...args),
   setLocationFavorite: (...args: unknown[]) => mockSave(...args),
 }));
 jest.mock("@/context/profile-context", () => ({
-  useProfile: () => ({ profile: mockMember ? { id: mockMember } : null }),
+  useProfile: () => ({
+    profile: mockMember
+      ? {
+          id: mockMember,
+          username: mockComplete ? "member" : "",
+          eula_accepted: mockComplete,
+        }
+      : null,
+  }),
 }));
 jest.mock("@/context/membership-context", () => ({
   useMembership: () => ({ requireMembership: mockGate }),
@@ -43,6 +61,9 @@ function Harness({ id }: { id: number }) {
 beforeEach(() => {
   clearFavoritePlacesCache();
   mockMember = "member";
+  mockComplete = true;
+  mockClaim.mockReset().mockResolvedValue(null);
+  mockCapture.mockClear();
   mockRead.mockReset().mockResolvedValue(false);
   mockSave.mockReset().mockResolvedValue(true);
   mockGate.mockClear();
@@ -110,7 +131,10 @@ it("gates visitors without calling a member RPC", async () => {
     renderer = create(<Harness id={1} />);
   });
   await act(async () => latest.toggle());
-  expect(mockGate).toHaveBeenCalledWith("location-details");
+  expect(mockGate).toHaveBeenCalledWith(
+    "save-venue",
+    expect.objectContaining({ venueId: "1" })
+  );
   expect(mockRead).not.toHaveBeenCalled();
   expect(mockSave).not.toHaveBeenCalled();
 });
@@ -134,5 +158,44 @@ it("opens with a liked place already known, then confirms with the server", asyn
 
   await act(async () => answer(true));
   expect(mockRead).toHaveBeenCalledWith("1");
+  expect(latest.saved).toBe(true);
+});
+
+const journey = {
+  journeyId: "ac100000-0000-4000-8000-000000000001",
+  venueId: "1",
+  journeySource: "shared_venue",
+};
+it("resumes the original save explicitly after onboarding, even if already saved", async () => {
+  mockClaim.mockResolvedValueOnce(journey);
+  mockRead.mockResolvedValue(true);
+  await act(async () => {
+    renderer = create(<Harness id={1} />);
+  });
+  expect(mockSave).toHaveBeenCalledWith("1", true, journey);
+  expect(latest.saved).toBe(true);
+  expect(mockCapture).toHaveBeenCalledWith("venue_save_resumed", journey);
+});
+it("does not claim or save until onboarding is complete", async () => {
+  mockComplete = false;
+  await act(async () => {
+    renderer = create(<Harness id={1} />);
+  });
+  expect(mockClaim).not.toHaveBeenCalled();
+  expect(mockSave).not.toHaveBeenCalled();
+});
+it("shows a retry path after a failed resumed save", async () => {
+  mockClaim.mockResolvedValueOnce(journey);
+  mockSave.mockRejectedValueOnce(new Error("offline"));
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  await act(async () => {
+    renderer = create(<Harness id={1} />);
+  });
+  expect(latest.saved).toBeNull();
+  expect(latest.needsRetry).toBe(true);
+  expect(alert).toHaveBeenCalled();
+  await act(async () => latest.toggle()); // reload confirmed state
+  await act(async () => latest.toggle()); // explicit retry
+  expect(mockSave).toHaveBeenLastCalledWith("1", true, journey);
   expect(latest.saved).toBe(true);
 });

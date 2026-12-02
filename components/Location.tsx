@@ -124,7 +124,22 @@ const Location = () => {
   ]);
   const reviewLocationId = displayLocation?.id;
   // The route already carries the id: ask now rather than after the place loads.
-  const favorite = useLocationFavorite(selectedLocation?.id ?? locationIdParam);
+  const favorite = useLocationFavorite(
+    selectedLocation?.id ?? locationIdParam,
+    true,
+    params.source === "shared_venue" ? "shared_venue" : "venue"
+  );
+  const trackedJourney = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      !selectedLocation ||
+      String(selectedLocation.id) !== favorite.journey.venueId ||
+      trackedJourney.current === favorite.journey.journeyId
+    )
+      return;
+    trackedJourney.current = favorite.journey.journeyId;
+    void AnalyticService.capture("venue_viewed", favorite.journey);
+  }, [selectedLocation, favorite.journey]);
   // A liked place trades the purple header for soft pink, which takes ink.
   const liked = favorite.available && favorite.saved;
   const headerGround = liked ? "favorite" : "brand";

@@ -1,3 +1,7 @@
+import { clearVenueSave } from "@/services/venueSaveJourney";
+jest.mock("@/services/venueSaveJourney", () => ({
+  clearVenueSave: jest.fn(async () => {}),
+}));
 import { clearUserCaches } from "@/utils/signOut";
 import authCache from "@/utils/authCache";
 import imageCache from "@/utils/imageCache";
@@ -22,6 +26,7 @@ describe("clearUserCaches", () => {
 
   it("requests cleanup from all three member-data caches", async () => {
     await clearUserCaches();
+    expect(clearVenueSave).toHaveBeenCalledTimes(1);
     expect(authCache.invalidateCache).toHaveBeenCalledTimes(1);
     expect(databaseService.clearAllCaches).toHaveBeenCalledTimes(1);
     expect(imageCache.clearCache).toHaveBeenCalledTimes(1);
@@ -32,6 +37,7 @@ describe("clearUserCaches", () => {
       new Error("nope")
     );
     await expect(clearUserCaches()).resolves.toBeUndefined();
+    expect(clearVenueSave).toHaveBeenCalledTimes(1);
     expect(authCache.invalidateCache).toHaveBeenCalledTimes(1);
     expect(imageCache.clearCache).toHaveBeenCalledTimes(1);
   });

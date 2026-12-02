@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useProfile } from "@/context/profile-context";
@@ -13,13 +13,28 @@ import {
 } from "@/services/favoritePlacesCache";
 import { requestRatingAfterEngagement } from "@/services/ratingPrompt";
 
+import { v4 as uuidv4 } from "uuid";
+import { claimVenueSave, type VenueJourney } from "@/services/venueSaveJourney";
+import AnalyticService from "@/services/analyticsService";
+
 export function useLocationFavorite(
   locationId: string | number | undefined,
-  enabled = true
+  enabled = true,
+  source: VenueJourney["journeySource"] = "venue"
 ) {
-  const memberId = useProfile().profile?.id;
+  const { profile } = useProfile();
+  const memberId = profile?.id;
+  const readyToResume = Boolean(profile?.username && profile?.eula_accepted);
   const { requireMembership } = useMembership();
   const id = locationId == null ? "" : String(locationId);
+  const journey = useMemo<VenueJourney>(
+    () => ({ journeyId: uuidv4(), venueId: id, journeySource: source }),
+    [id, source]
+  );
+  const recoveredJourney = useRef<{
+    memberId: string;
+    journey: VenueJourney;
+  } | null>(null);
   const epoch = useRef(0);
   const pending = useRef(false);
   const [state, setState] = useState<{
@@ -39,7 +54,22 @@ export function useLocationFavorite(
     const known = knownFavorite(memberId, id);
     setState({ key, saved: known, busy: known == null });
     try {
-      const saved = await getLocationFavorite(id);
+      const resumed = readyToResume ? await claimVenueSave(id) : null;
+      if (request !== epoch.current) return;
+      let saved: boolean;
+      if (resumed) {
+        recoveredJourney.current = { memberId, journey: resumed };
+        void AnalyticService.capture("venue_save_resumed", resumed);
+        try {
+          saved = await setLocationFavorite(id, true, resumed);
+        } catch (error) {
+          Alert.alert(
+            "Couldn’t save this place",
+            "You’re signed in. Tap Save again to retry."
+          );
+          throw error;
+        }
+      } else saved = await getLocationFavorite(id);
       rememberFavorite(memberId, id, saved);
       if (request === epoch.current) setState({ key, saved, busy: false });
     } catch {
@@ -48,7 +78,7 @@ export function useLocationFavorite(
     } finally {
       if (request === epoch.current) pending.current = false;
     }
-  }, [memberId, valid, enabled, key, id]);
+  }, [memberId, valid, enabled, key, id, readyToResume]);
 
   useFocusEffect(
     useCallback(() => {
@@ -69,7 +99,8 @@ export function useLocationFavorite(
   const busy = state.key === key && state.busy;
   const toggle = useCallback(async () => {
     if (!memberId) {
-      requireMembership("location-details");
+      void AnalyticService.capture("venue_save_requested", journey);
+      requireMembership("save-venue", journey);
       return;
     }
     if (!valid || !enabled || pending.current) return;
@@ -81,7 +112,14 @@ export function useLocationFavorite(
     pending.current = true;
     setState({ key, saved, busy: true });
     try {
-      const confirmed = await setLocationFavorite(id, !saved);
+      const confirmed = await setLocationFavorite(
+        id,
+        !saved,
+        recoveredJourney.current?.memberId === memberId &&
+          recoveredJourney.current.journey.venueId === id
+          ? recoveredJourney.current.journey
+          : journey
+      );
       rememberFavorite(memberId, id, confirmed);
       if (request === epoch.current)
         setState({ key, saved: confirmed, busy: false });
@@ -94,8 +132,19 @@ export function useLocationFavorite(
     } finally {
       if (request === epoch.current) pending.current = false;
     }
-  }, [memberId, requireMembership, valid, enabled, saved, refresh, key, id]);
+  }, [
+    memberId,
+    requireMembership,
+    valid,
+    enabled,
+    saved,
+    refresh,
+    key,
+    id,
+    journey,
+  ]);
   return {
+    journey,
     saved,
     busy,
     toggle,

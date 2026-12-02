@@ -1,4 +1,5 @@
 export type MembershipIntent =
+  | "save-venue"
   | "profile"
   | "review"
   | "like-review"
@@ -30,6 +31,11 @@ const DEFAULT_COPY: MembershipPromptCopy = {
 };
 
 const PROMPT_COPY: Record<MembershipIntent, MembershipPromptCopy> = {
+  "save-venue": {
+    eyebrow: "SAVE THIS PLACE",
+    title: "Keep it for later",
+    body: "Join the club and we’ll save this place to your Favorites.",
+  },
   profile: {
     eyebrow: "YOUR PROFILE",
     title: "Join the club",

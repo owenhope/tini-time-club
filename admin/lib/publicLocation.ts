@@ -44,7 +44,7 @@ export interface PublicLocation {
 }
 
 export const nativeLocationUrl = (locationId: string | number) =>
-  `tini-time-club:///places/${encodeURIComponent(String(locationId))}`;
+  `tini-time-club:///places/${encodeURIComponent(String(locationId))}?source=shared_venue`;
 
 export const fetchPublicLocation = async (
   locationId: string

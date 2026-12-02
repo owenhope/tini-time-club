@@ -1,5 +1,6 @@
 /// <reference types="jsr:@supabase/functions-js/edge-runtime.d.ts" />
 
+import { parseVenueJourney } from "../_shared/venueJourney.ts";
 import { createClient } from "@supabase/supabase-js";
 import { createRateLimiter } from "../_shared/rateLimit.ts";
 
@@ -12,6 +13,11 @@ const CORS_HEADERS = {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED_EVENTS = new Set([
+  "venue_viewed",
+  "venue_save_requested",
+  "venue_save_resumed",
+  "favorite_save_started",
+  "favorite_save_failed",
   "screen_home",
   "screen_discover",
   "screen_profile",
@@ -169,6 +175,9 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "Invalid analytics event" }, 400);
     }
 
+    const journey = parseVenueJourney(body?.journey);
+    if (body?.journey != null && !journey)
+      return jsonResponse({ error: "Invalid venue journey" }, 400);
     const admin = getAdminClient();
     const { data: authData } = await admin.auth.getUser(token);
     let authSessionId: string | null = null;
@@ -220,6 +229,13 @@ Deno.serve(async (request) => {
       session_id: sessionId,
       user_id: authData.user?.id ?? null,
       event_name: eventName,
+      ...(journey
+        ? {
+            journey_id: journey.journeyId,
+            venue_id: journey.venueId,
+            journey_source: journey.journeySource,
+          }
+        : {}),
       ...(authSessionId ? { auth_session_id: authSessionId } : {}),
       platform,
       app_version: boundedText(body?.appVersion, 32),

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Alert, ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import AppHeader from "@/components/nav/AppHeader";
 import { AppText, Button } from "@/components/shared";
@@ -10,18 +10,31 @@ import {
   isMembershipIntent,
   type MembershipIntent,
 } from "@/utils/membership";
-import { savePendingMembershipReturn } from "@/services/visitor-session";
+import {
+  savePendingMembershipReturn,
+  clearPendingMembershipReturn,
+} from "@/services/visitor-session";
 import { routes } from "@/utils/routes";
 import { reportError } from "@/utils/log";
 import AnalyticService from "@/services/analyticsService";
+
+import {
+  parseVenueJourney,
+  rememberVenueSave,
+  clearVenueSave,
+} from "@/services/venueSaveJourney";
 
 export default function MembershipScreen() {
   const styles = useStyles();
   const router = useRouter();
   const params = useLocalSearchParams<{
+    journeyId?: string;
+    venueId?: string;
+    journeySource?: string;
     intent?: string;
     returnTo?: string;
   }>();
+  const journey = parseVenueJourney(params);
   const [continuing, setContinuing] = useState(false);
   const rawIntent = Array.isArray(params.intent)
     ? params.intent[0]
@@ -41,20 +54,34 @@ export default function MembershipScreen() {
   const continueToAuth = async () => {
     if (continuing) return;
     closeHandled.current = true;
-    AnalyticService.capture("membership_auth_started", { intent, returnTo });
     setContinuing(true);
     try {
       // Joining from the profile gate lands on the feed: returning to the
       // profile route made the member profile flash before the default-route
       // redirect. Every other intent still returns where the gate opened.
+      if (intent === "save-venue" && journey) await rememberVenueSave(journey);
+      else await clearVenueSave();
       await savePendingMembershipReturn(
         intent,
-        intent === "profile" ? null : returnTo
+        intent === "save-venue" && journey
+          ? `/places/${journey.venueId}`
+          : intent === "profile"
+            ? null
+            : returnTo
       );
+      void AnalyticService.capture("membership_auth_started", { ...journey });
       router.replace(routes.auth());
     } catch (error) {
       reportError("Unable to save membership return destination:", error);
-      router.replace(routes.auth());
+      await Promise.allSettled([
+        clearVenueSave(),
+        clearPendingMembershipReturn(),
+      ]);
+      closeHandled.current = false;
+      Alert.alert(
+        "Couldn’t continue",
+        "Please try again. Your place has not been saved yet."
+      );
     } finally {
       setContinuing(false);
     }
@@ -62,7 +89,10 @@ export default function MembershipScreen() {
 
   const dismiss = () => {
     closeHandled.current = true;
-    AnalyticService.capture("membership_gate_dismissed", { intent });
+    AnalyticService.capture("membership_gate_dismissed", {
+      intent,
+      ...journey,
+    });
     if (returnTo && getVisitorGatedRouteIntent(returnTo)) {
       router.replace(routes.home());
     } else if (router.canGoBack()) {
@@ -77,7 +107,10 @@ export default function MembershipScreen() {
   useEffect(() => {
     return () => {
       if (closeHandled.current) return;
-      AnalyticService.capture("membership_gate_dismissed", { intent });
+      AnalyticService.capture("membership_gate_dismissed", {
+        intent,
+        ...journey,
+      });
       if (returnTo && getVisitorGatedRouteIntent(returnTo)) {
         router.replace(routes.home());
       }

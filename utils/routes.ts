@@ -67,6 +67,9 @@ export type DiscoverParams = {
 export type ReviewShareFormat = "story" | "post";
 
 export type MembershipParams = {
+  journeyId?: string;
+  venueId?: string;
+  journeySource?: string;
   intent: string;
   returnTo?: string;
 };

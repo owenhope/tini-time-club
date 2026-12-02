@@ -1,3 +1,7 @@
+import {
+  pendingVenueSave,
+  parseVenueJourney,
+} from "@/services/venueSaveJourney";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { v4 as uuidv4 } from "uuid";
@@ -10,11 +14,16 @@ import { supabase } from "@/utils/supabase";
  *
  * Product events cross one privacy-safe seam: callers name an allowlisted
  * event, while this module owns installation/session metadata, transport, and
- * failure isolation. Arbitrary properties are deliberately neither logged nor sent to the
- * analytics backend.
+ * failure isolation. Only validated venue-journey context is forwarded. Other properties are
+ * deliberately neither logged nor sent to the analytics backend.
  */
 
 export type AnalyticEventType =
+  | "venue_viewed"
+  | "venue_save_requested"
+  | "venue_save_resumed"
+  | "favorite_save_started"
+  | "favorite_save_failed"
   | "screen_home"
   | "screen_discover"
   | "screen_profile"
@@ -122,6 +131,13 @@ const capture = async (
     } catch {
       warn("[Analytics] Meta delivery failed:", event);
     }
+    const journey =
+      parseVenueJourney(_properties) ??
+      (event === "auth_signed_in" ||
+      event.includes("onboarding") ||
+      event.startsWith("home_city_")
+        ? await pendingVenueSave().catch(() => null)
+        : null);
     const { error } = await supabase.functions.invoke("app-events", {
       ...(accessToken
         ? { headers: { Authorization: `Bearer ${accessToken}` } }
@@ -131,6 +147,7 @@ const capture = async (
         installationId: await getInstallationId(),
         sessionId: SESSION_ID,
         event,
+        ...(journey ? { journey } : {}),
         platform: Platform.OS,
         appVersion: Constants.expoConfig?.version ?? null,
         appEnvironment:

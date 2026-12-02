@@ -3,6 +3,8 @@ import { supabase } from "@/utils/supabase";
 import { getMyPassport } from "@/services/passportService";
 import { reportError } from "@/utils/log";
 
+import type { VenueJourney } from "@/services/venueSaveJourney";
+
 export interface FavoritePlace {
   location_id: number;
   location_name: string;
@@ -32,16 +34,28 @@ export async function getLocationFavorite(
 
 export async function setLocationFavorite(
   id: string | number,
-  saved: boolean
+  saved: boolean,
+  journey?: VenueJourney
 ): Promise<boolean> {
-  const { data, error } = await supabase.rpc("set_location_favorite", {
-    p_location_id: locationKey(id),
-    p_saved: saved,
-  });
-  if (error) throw error;
-  if (typeof data !== "boolean")
-    throw new Error("Favorite status is unavailable.");
-  void AnalyticService.capture(data ? "favorite_saved" : "favorite_removed");
+  if (saved) void AnalyticService.capture("favorite_save_started", journey);
+  let data: unknown;
+  try {
+    const response = await supabase.rpc("set_location_favorite", {
+      p_location_id: locationKey(id),
+      p_saved: saved,
+    });
+    if (response.error) throw response.error;
+    data = response.data;
+    if (typeof data !== "boolean" || data !== saved)
+      throw new Error("Favorite status is unavailable.");
+  } catch (error) {
+    if (saved) void AnalyticService.capture("favorite_save_failed", journey);
+    throw error;
+  }
+  void AnalyticService.capture(
+    data ? "favorite_saved" : "favorite_removed",
+    journey
+  );
   // The write awards stamps atomically. Refresh shared points without treating
   // a follow-up read failure as a failed save.
   if (data)

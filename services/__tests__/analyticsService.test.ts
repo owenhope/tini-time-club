@@ -1,3 +1,10 @@
+const mockPendingJourney = jest.fn(async (): Promise<unknown> => null);
+jest.mock("@/services/venueSaveJourney", () => ({
+  parseVenueJourney: jest.requireActual(
+    "../../supabase/functions/_shared/venueJourney"
+  ).parseVenueJourney,
+  pendingVenueSave: () => mockPendingJourney(),
+}));
 type InvokeOptions = { body: Record<string, unknown> };
 const mockInvoke = jest.fn<
   Promise<{ error: unknown }>,
@@ -103,4 +110,39 @@ it("uses the auth callback token without adding it to the event body", async () 
   expect(JSON.stringify(mockInvoke.mock.calls[0][1].body)).not.toContain(
     "test-token"
   );
+});
+
+it("sends only validated venue context, without arbitrary properties", async () => {
+  const journey = {
+    journeyId: "ac100000-0000-4000-8000-000000000001",
+    venueId: "42",
+    journeySource: "shared_venue",
+  };
+  await AnalyticService.capture("venue_save_requested", {
+    ...journey,
+    email: "private",
+  });
+  expect(mockInvoke).toHaveBeenCalledWith("app-events", {
+    body: expect.objectContaining({ journey }),
+  });
+  expect(JSON.stringify(mockInvoke.mock.calls[0][1].body)).not.toContain(
+    "private"
+  );
+});
+
+it("links successful auth and onboarding to the persisted save journey", async () => {
+  const journey = {
+    journeyId: "ac100000-0000-4000-8000-000000000001",
+    venueId: "42",
+    journeySource: "venue",
+  };
+  mockPendingJourney
+    .mockResolvedValueOnce(journey)
+    .mockResolvedValueOnce(journey);
+  await AnalyticService.capture("auth_signed_in", undefined, "token");
+  await AnalyticService.capture("onboarding_completed");
+  expect(mockInvoke.mock.calls.map((call) => call[1].body.journey)).toEqual([
+    journey,
+    journey,
+  ]);
 });
