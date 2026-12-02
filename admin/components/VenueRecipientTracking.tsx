@@ -9,17 +9,19 @@ import {
 /** Public visits remain separate from sender handoffs and app installations. */
 export default function VenueRecipientTracking({
   venueId,
+  campaign,
   children,
 }: {
   venueId: string;
+  campaign?: string;
   children: ReactNode;
 }) {
   const tracked = useRef<string | null>(null);
   useEffect(() => {
-    if (tracked.current === venueId) return;
-    tracked.current = venueId;
-    trackVenueRecipient(venueId, "view");
-  }, [venueId]);
+    if (tracked.current === `${venueId}:${campaign}`) return;
+    tracked.current = `${venueId}:${campaign}`;
+    trackVenueRecipient(venueId, "view", campaign);
+  }, [venueId, campaign]);
 
   return (
     <div
@@ -28,7 +30,7 @@ export default function VenueRecipientTracking({
         const anchor = event.target.closest("a");
         if (!anchor) return;
         const action = venueRecipientAction(anchor.href);
-        if (action) trackVenueRecipient(venueId, action);
+        if (action) trackVenueRecipient(venueId, action, campaign);
       }}
     >
       {children}

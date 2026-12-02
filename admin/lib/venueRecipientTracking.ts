@@ -1,4 +1,4 @@
-import type {} from "@/lib/adTracking";
+import { trackPublicEvent } from "@/lib/adTracking";
 
 export type VenueRecipientAction =
   "view" | "open_app" | "app_store" | "google_play";
@@ -21,31 +21,17 @@ export function venueRecipientAction(
 
 export function trackVenueRecipient(
   venueId: string,
-  action: VenueRecipientAction
+  action: VenueRecipientAction,
+  campaign?: string
 ) {
   if (
     !/^[1-9][0-9]{0,15}$/.test(venueId) ||
     !Number.isSafeInteger(Number(venueId))
   )
     return;
-  if (new URLSearchParams(window.location.search).get("preview") === "admin")
-    return;
-  try {
-    const parameters = { venue_id: venueId, action, transport_type: "beacon" };
-    if (window.gtag) window.gtag("event", "venue_recipient_action", parameters);
-    else {
-      // Preserve the event if the existing GA script has not initialized yet.
-      const target = window as Window & { dataLayer?: IArguments[] };
-      target.dataLayer ??= [];
-      const queue = function (...args: unknown[]) {
-        void args;
-        // GA consumes Arguments objects, matching its bootstrap snippet.
-        // eslint-disable-next-line prefer-rest-params
-        target.dataLayer!.push(arguments);
-      };
-      queue("event", "venue_recipient_action", parameters);
-    }
-  } catch {
-    /* Analytics must never prevent reading or opening the venue. */
-  }
+  trackPublicEvent("venue_recipient_action", {
+    venue_id: venueId,
+    action,
+    ...(campaign ? { campaign } : {}),
+  });
 }

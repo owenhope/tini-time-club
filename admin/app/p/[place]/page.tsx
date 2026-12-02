@@ -1,3 +1,7 @@
+import {
+  cityGuideCampaign,
+  resolveCityGuide,
+} from "@/lib/publishedMartiniGuides";
 import type { Metadata } from "next";
 import { siteShareImage } from "@/lib/seo";
 import Link from "next/link";
@@ -69,16 +73,24 @@ export async function generateMetadata({
 
 export default async function PublicLocationPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ place: string }>;
+  searchParams?: Promise<{ guide?: string | string[] }>;
 }) {
+  const guideParam = (await searchParams)?.guide;
+  const guide =
+    typeof guideParam === "string" && guideParam.length <= 100
+      ? await resolveCityGuide(`best-martinis-${guideParam}`)
+      : null;
+  const campaign = guide ? cityGuideCampaign(guide.slug) : undefined;
   const { place: locationId } = await params;
   const location = await fetchPublicLocation(locationId);
   const appUrl = nativeLocationUrl(location.id);
 
   return (
     <main className="min-h-screen bg-[#FAF9F6] text-[#1C3A2E]">
-      <VenueRecipientTracking venueId={location.id}>
+      <VenueRecipientTracking venueId={location.id} campaign={campaign}>
         <div className="mx-auto flex min-h-screen w-full max-w-[430px] flex-col sm:px-4 sm:py-5">
           <PublicShareHeader appUrl={appUrl} actionLabel="Open in app" />
 
@@ -86,6 +98,7 @@ export default async function PublicLocationPage({
             <LocationShareCard location={location} />
             <ShareStoreLinks
               placement="place_share"
+              campaign={campaign}
               prompt="Get the app to save this place"
             />
             <p className="pt-3 text-center text-[13px] text-[#6E7472]">

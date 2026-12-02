@@ -44,6 +44,7 @@ it("records only bounded venue/action context", () => {
     venue_id: "42",
     action: "view",
     transport_type: "beacon",
+    traffic_source: "unattributed",
   });
 });
 it("excludes admin previews and invalid venue identifiers", () => {
@@ -59,7 +60,12 @@ it("queues visits before GA initializes", () => {
   expect(Array.from(browser.dataLayer[0] as ArrayLike<unknown>)).toEqual([
     "event",
     "venue_recipient_action",
-    { venue_id: "42", action: "view", transport_type: "beacon" },
+    {
+      venue_id: "42",
+      action: "view",
+      transport_type: "beacon",
+      traffic_source: "unattributed",
+    },
   ]);
 });
 it("isolates tracking failures from navigation", () => {

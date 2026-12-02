@@ -3,7 +3,6 @@
 import {
   appStoreUrl,
   isMetaAdVisit,
-  META_AD_CAMPAIGN,
   WEBSITE_CAMPAIGN,
 } from "@/lib/appStoreLink.mjs";
 
@@ -86,24 +85,67 @@ function cameFromMetaAd() {
 export function campaignAppStoreUrl(campaign = WEBSITE_CAMPAIGN) {
   return appStoreUrl({
     providerToken: APP_STORE_PROVIDER_TOKEN,
-    campaign: cameFromMetaAd() ? META_AD_CAMPAIGN : campaign,
+    campaign,
   });
 }
 
 /** Report an App Store tap to Meta (the ad conversion) and Google Analytics. */
-export function trackAppStoreClick(placement: string) {
-  window.fbq?.("track", "Lead", {
-    content_name: "App Store",
-    content_category: placement,
-  });
-  window.gtag?.("event", "app_store_click", { placement });
+export function trackAppStoreClick(
+  placement: string,
+  campaign = WEBSITE_CAMPAIGN
+) {
+  try {
+    window.fbq?.("track", "Lead", {
+      content_name: "App Store",
+      content_category: placement,
+    });
+  } catch {
+    /* Pixel failures must not block the store link or GA. */
+  }
+  trackPublicEvent("app_store_click", { placement, campaign });
 }
 
 /** Report a Google Play tap to Meta and Google Analytics. */
-export function trackGooglePlayClick(placement: string) {
-  window.fbq?.("track", "Lead", {
-    content_name: "Google Play",
-    content_category: placement,
-  });
-  window.gtag?.("event", "google_play_click", { placement });
+export function trackGooglePlayClick(
+  placement: string,
+  campaign = WEBSITE_CAMPAIGN
+) {
+  try {
+    window.fbq?.("track", "Lead", {
+      content_name: "Google Play",
+      content_category: placement,
+    });
+  } catch {
+    /* Pixel failures must not block the store link or GA. */
+  }
+  trackPublicEvent("google_play_click", { placement, campaign });
+}
+
+/** Queue early events using the same Arguments shape as the GA bootstrap. */
+export function trackPublicEvent(
+  event: string,
+  parameters: Record<string, string>
+) {
+  try {
+    if (new URLSearchParams(window.location.search).get("preview") === "admin")
+      return;
+    const context = {
+      ...parameters,
+      traffic_source: cameFromMetaAd() ? "meta" : "unattributed",
+      transport_type: "beacon",
+    };
+    if (window.gtag) window.gtag("event", event, context);
+    else {
+      const target = window as Window & { dataLayer?: IArguments[] };
+      target.dataLayer ??= [];
+      const queue = function (...args: unknown[]) {
+        void args;
+        // eslint-disable-next-line prefer-rest-params
+        target.dataLayer!.push(arguments);
+      };
+      queue("event", event, context);
+    }
+  } catch {
+    /* Tracking never blocks navigation. */
+  }
 }

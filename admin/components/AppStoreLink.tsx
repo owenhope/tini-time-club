@@ -14,7 +14,7 @@ interface AppStoreLinkProps {
 
 /**
  * App Store download link. The server-rendered href uses the requested website
- * campaign; on tap it switches to the Meta campaign for ad visitors and
+ * campaign; on tap it preserves that campaign and
  * reports the conversion before the browser leaves for the store.
  */
 export default function AppStoreLink({
@@ -30,7 +30,7 @@ export default function AppStoreLink({
 
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
     event.currentTarget.href = campaignAppStoreUrl(campaign);
-    trackAppStoreClick(placement);
+    trackAppStoreClick(placement, campaign);
   }
 
   return (

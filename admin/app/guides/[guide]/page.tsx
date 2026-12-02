@@ -1,3 +1,4 @@
+import GuideVenueLink from "@/components/GuideVenueLink";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -150,9 +151,9 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
                         </div>
                       ) : null}
                       <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
-                        <Link className="underline underline-offset-4" href={`/p/${venue.id}`}>
+                        <GuideVenueLink className="underline underline-offset-4" venueId={String(venue.id)} guideSlug={guide.slug} campaign={campaign}>
                           View club reviews<span className="sr-only"> for {venue.name}</span>
-                        </Link>
+                        </GuideVenueLink>
                         {venue.address ? (
                           <a className="underline underline-offset-4" href={directionsUrl(venue.name, venue.address)}>
                             Get directions<span className="sr-only"> to {venue.name}</span>

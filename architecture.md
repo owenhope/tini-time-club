@@ -444,3 +444,19 @@ links; clicks are attempts, not successful app launches or installs. Sender and
 recipient events are separate aggregate measurements, with no person-level join
 or share token. No new database migration is required for these additions.
 Production deployment remains held for the coordinated builds.
+
+### City-guide attribution
+
+Guide venue links carry `?guide=<city-slug>` and emit `guide_venue_click` with
+numeric venue ID and city campaign. Public venue pages resolve that slug against
+published guides; unknown, malformed, or duplicate query values fall back to
+ordinary venue attribution. Valid context is forwarded to both store links and
+recipient action events. Canonical venue URLs remain free of campaign context.
+
+Store campaign names remain the requested city campaign on both platforms, even
+for Meta visitors. Website events record `traffic_source` separately as `meta`
+or `unattributed`; the latter must not be reported as proven organic traffic.
+This replaces the previous iOS-only Meta campaign override. Existing Meta visit
+session memory is retained. GA events queue before initialization, and analytics
+failures do not block navigation. No account identity or installation recovery
+is added; store downloads and app signups remain separate measurement stages.

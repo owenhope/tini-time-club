@@ -36,7 +36,7 @@ export default function GooglePlayLink({
   return (
     <a
       href={googlePlayUrl(campaign)}
-      onClick={() => trackGooglePlayClick(placement)}
+      onClick={() => trackGooglePlayClick(placement, campaign)}
       className={className}
     >
       {children}
