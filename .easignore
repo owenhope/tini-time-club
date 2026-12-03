@@ -37,9 +37,9 @@ coverage/
 admin/
 # The app and Edge Function share this client-safe journey validator.
 supabase/*
-!supabase/functions/
+!supabase/functions
 supabase/functions/*
-!supabase/functions/_shared/
+!supabase/functions/_shared
 supabase/functions/_shared/*
 !supabase/functions/_shared/venueJourney.ts
 .github/
