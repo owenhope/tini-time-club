@@ -1,5 +1,11 @@
 import "react-native-get-random-values";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -47,7 +53,12 @@ import { reportError } from "@/utils/log";
 
 import HomeCityPicker from "@/components/profile/HomeCityPicker";
 
-type OnboardingStep = 1 | 2 | 3;
+import {
+  readOnboardingStep,
+  saveOnboardingStep,
+  clearOnboardingStep,
+  type OnboardingStep,
+} from "@/services/onboardingProgress";
 
 type UsernameStatus =
   "idle" | "checking" | "available" | "unavailable" | "error";
@@ -65,7 +76,16 @@ export default function Onboarding() {
     previewStep >= 1 &&
     previewStep <= 3;
   const { profile, loading, updateProfile, acceptEULA } = useProfile();
-  const initializedProfileId = useRef<string | null>(null);
+  const [initializedProfileId, setInitializedProfileId] = useState<
+    string | null
+  >(null);
+  const activeProfileId = useRef(profile?.id);
+  useLayoutEffect(() => {
+    activeProfileId.current = profile?.id;
+    return () => {
+      activeProfileId.current = undefined;
+    };
+  }, [profile?.id]);
   const [step, setStep] = useState<OnboardingStep>(() =>
     isDevelopmentPreview ? (previewStep as OnboardingStep) : 1
   );
@@ -80,16 +100,60 @@ export default function Onboarding() {
   const termsContentHeight = useRef(0);
 
   useEffect(() => {
-    if (
-      isDevelopmentPreview ||
-      !profile ||
-      initializedProfileId.current === profile.id
-    )
+    if (isDevelopmentPreview || !profile || initializedProfileId === profile.id)
       return;
-    initializedProfileId.current = profile.id;
-    setUsername(profile.username ?? "");
-    setAvatarUri(null);
-  }, [isDevelopmentPreview, profile]);
+    let active = true;
+    const currentProfile = profile;
+    void (async () => {
+      let savedStep: OnboardingStep | null = null;
+      try {
+        savedStep = await readOnboardingStep(currentProfile.id);
+      } catch (error) {
+        reportError("Error restoring onboarding progress:", error);
+      }
+      if (!active) return;
+      setUsername(currentProfile.username ?? "");
+      setAvatarUri(null);
+      setHasReadTerms(false);
+      setSaving(false);
+      // Server state prevents a stale local marker from bypassing profile setup.
+      setStep(
+        !currentProfile.username
+          ? 1
+          : (savedStep ?? (currentProfile.home_city ? 3 : 2))
+      );
+      setInitializedProfileId(currentProfile.id);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isDevelopmentPreview, profile, initializedProfileId]);
+
+  const goToStep = useCallback(
+    async (next: OnboardingStep) => {
+      if (isDevelopmentPreview) {
+        setStep(next);
+        return;
+      }
+      if (!profile) return;
+      const userId = profile.id;
+      try {
+        await saveOnboardingStep(userId, next);
+      } catch (error) {
+        // A device storage failure must not prevent signup.
+        reportError("Error saving onboarding progress:", error);
+      }
+      if (activeProfileId.current === userId) setStep(next);
+    },
+    [isDevelopmentPreview, profile]
+  );
+
+  const clearProgress = useCallback(async () => {
+    if (!profile || isDevelopmentPreview) return;
+    await clearOnboardingStep(profile.id).catch((error) =>
+      reportError("Error clearing onboarding progress:", error)
+    );
+  }, [profile, isDevelopmentPreview]);
 
   useEffect(() => {
     if (!isDevelopmentPreview && profile?.username && profile.eula_accepted) {
@@ -103,6 +167,7 @@ export default function Onboarding() {
       isDevelopmentPreview ||
       loading ||
       !profile ||
+      initializedProfileId !== profile.id ||
       (profile.username && profile.eula_accepted)
     )
       return;
@@ -112,7 +177,7 @@ export default function Onboarding() {
     // City entry is owned by HomeCityPicker, shared with profile editing.
     if (step === 1) void AnalyticService.capture("onboarding_profile_opened");
     if (step === 3) void AnalyticService.capture("onboarding_terms_opened");
-  }, [isDevelopmentPreview, loading, profile, step]);
+  }, [isDevelopmentPreview, loading, profile, step, initializedProfileId]);
 
   const checkUsernameAvailability = useCallback(
     async (candidate: string) => {
@@ -262,7 +327,7 @@ export default function Onboarding() {
         );
         router.replace((pending?.returnTo ?? routes.home()) as never);
       } else {
-        setStep(2);
+        await goToStep(2);
       }
     } catch (error) {
       void AnalyticService.capture("onboarding_profile_save_failed");
@@ -292,6 +357,7 @@ export default function Onboarding() {
     username,
     usernameIsAvailable,
     usernameStatus,
+    goToStep,
   ]);
 
   const acceptTerms = useCallback(async () => {
@@ -306,6 +372,7 @@ export default function Onboarding() {
       const result = await acceptEULA();
       if (result.error) throw result.error;
       void AnalyticService.capture("onboarding_completed");
+      await clearProgress();
       const pending = await consumePendingMembershipReturn().catch(() => null);
       router.replace((pending?.returnTo ?? routes.home()) as never);
     } catch (error) {
@@ -315,7 +382,7 @@ export default function Onboarding() {
     } finally {
       setSaving(false);
     }
-  }, [acceptEULA, isDevelopmentPreview, router, saving]);
+  }, [acceptEULA, isDevelopmentPreview, router, saving, clearProgress]);
 
   const declineTerms = useCallback(async () => {
     if (saving || decliningTerms.current) return;
@@ -349,6 +416,7 @@ export default function Onboarding() {
     try {
       void AnalyticService.capture("onboarding_quit_requested");
       await deleteCurrentAccount();
+      await clearProgress();
       await clearUserCaches();
       const { error: signOutError } = await runExpectedSignOut(
         "quit-signup",
@@ -369,7 +437,7 @@ export default function Onboarding() {
     } finally {
       setSaving(false);
     }
-  }, [router, saving]);
+  }, [router, saving, clearProgress]);
 
   const confirmQuitSignup = useCallback(() => {
     if (isDevelopmentPreview) {
@@ -453,7 +521,13 @@ export default function Onboarding() {
     []
   );
 
-  if (!isDevelopmentPreview && (loading || !profile)) {
+  // A same-account profile refresh must not unmount HomeCityPicker: its
+  // mount starts location detection and owns the unsaved city selection.
+  // Account changes clear profile in the provider, so they still show loading.
+  if (
+    !isDevelopmentPreview &&
+    (!profile || initializedProfileId !== profile.id)
+  ) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={colors.accent} />
@@ -616,8 +690,15 @@ export default function Onboarding() {
               autoDetect
               preview={isDevelopmentPreview}
               onBusyChange={setSaving}
-              onContinue={() => setStep(3)}
-              renderLayout={({ content, busy, canSave, onSave, onSkip }) => (
+              onContinue={() => void goToStep(3)}
+              renderLayout={({
+                content,
+                busy,
+                canSave,
+                canSkip,
+                onSave,
+                onSkip,
+              }) => (
                 <>
                   <ScrollView
                     style={styles.profileContent}
@@ -638,7 +719,7 @@ export default function Onboarding() {
                   >
                     <View style={styles.navigation}>
                       <Pressable
-                        onPress={() => setStep(1)}
+                        onPress={() => void goToStep(1)}
                         disabled={busy}
                         style={({ pressed }) => [
                           styles.backButton,
@@ -659,7 +740,7 @@ export default function Onboarding() {
                         title="Skip"
                         variant="ghost"
                         size="medium"
-                        disabled={busy}
+                        disabled={!canSkip}
                         onPress={onSkip}
                       />
                       <Button
@@ -885,7 +966,7 @@ export default function Onboarding() {
             >
               <View style={styles.termsNavigation}>
                 <Pressable
-                  onPress={() => setStep(2)}
+                  onPress={() => void goToStep(2)}
                   disabled={saving}
                   style={({ pressed }) => [
                     styles.backButton,

@@ -173,6 +173,22 @@ events alone are not proof of abandonment; compare the same account cohort and
 environment with persisted profile/EULA state. Deploy the acquisition migration
 first, then `app-events`, then the app update. Older clients remain supported.
 
+### Onboarding restart recovery
+
+The app stores the current onboarding screen in device SecureStore, keyed by
+member ID. Reopening restores that screen after the profile loads; a missing
+username always requires profile setup. Without a checkpoint, a saved username
+advances to Home City and a saved city advances to Terms. Continue and Skip both
+checkpoint Terms, including when no city was saved. Back navigation is remembered.
+Terms must be read and explicitly accepted again after reopening; the checkpoint
+never grants membership. Completion and account deletion remove the checkpoint.
+Signing out preserves it for that account's next attempt. Preview screens do not
+read or write progress. Storage failures fall back to profile state and do not
+block signup. Unsaved form drafts and cross-device progress are not persisted.
+
+Same-account profile refreshes keep the active onboarding screen mounted, so
+Home City's mount-time detection does not repeat or discard its selection.
+
 ### Venue save journeys
 
 Venue views, visitor save requests, membership gates, authentication/onboarding,

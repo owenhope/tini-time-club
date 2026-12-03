@@ -3,6 +3,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Alert } from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { AppleAuth } from "@/components/AppleAuth.native";
+import { supabase } from "@/utils/supabase";
 import { reportError } from "@/utils/log";
 
 jest.mock("expo-apple-authentication", () => ({
@@ -45,6 +46,21 @@ describe("AppleAuth", () => {
       await button.props.onPress();
     });
   };
+
+  it("exchanges the Apple identity token for a Supabase session", async () => {
+    (AppleAuthentication.signInAsync as jest.Mock).mockResolvedValue({
+      identityToken: "test-apple-token",
+    });
+    (supabase.auth.signInWithIdToken as jest.Mock).mockResolvedValue({
+      error: null,
+    });
+    await pressContinue();
+    expect(supabase.auth.signInWithIdToken).toHaveBeenCalledWith({
+      provider: "apple",
+      token: "test-apple-token",
+    });
+    expect(reportError).not.toHaveBeenCalled();
+  });
 
   it("explains a device without an Apple Account instead of reporting it", async () => {
     (AppleAuthentication.signInAsync as jest.Mock).mockRejectedValue(

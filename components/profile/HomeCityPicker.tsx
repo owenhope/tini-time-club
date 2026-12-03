@@ -45,6 +45,7 @@ export default function HomeCityPicker({
     content: React.ReactNode;
     busy: boolean;
     canSave: boolean;
+    canSkip: boolean;
     onSave: () => void;
     onSkip: () => void;
   }) => React.ReactNode;
@@ -60,6 +61,7 @@ export default function HomeCityPicker({
   const [results, setResults] = useState<CitySuggestion[]>([]);
   const [shouldAutoDetect] = useState(() => autoDetect && !profile?.home_city);
   const [busy, setBusy] = useState(shouldAutoDetect);
+  const [actionBusy, setActionBusy] = useState(false);
   const initialDetection = useRef<Promise<HomeCity> | null>(null);
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -203,6 +205,7 @@ export default function HomeCityPicker({
   async function run(action: () => Promise<void>) {
     if (busy) return;
     const version = generation.current;
+    setActionBusy(true);
     setBusy(true);
     onBusyChange?.(true);
     setError(null);
@@ -217,7 +220,10 @@ export default function HomeCityPicker({
         });
     } finally {
       onBusyChange?.(false);
-      if (generation.current === version) setBusy(false);
+      if (generation.current === version) {
+        setBusy(false);
+        setActionBusy(false);
+      }
     }
   }
   async function save(city: HomeCity | null) {
@@ -243,6 +249,7 @@ export default function HomeCityPicker({
     void run(() => save(selected));
   };
   const onSkip = () => {
+    if (actionBusy) return;
     if (!preview) void AnalyticService.capture("home_city_skipped");
     onContinue?.();
   };
@@ -350,6 +357,7 @@ export default function HomeCityPicker({
       content,
       busy,
       canSave: !!selected && !busy,
+      canSkip: !actionBusy,
       onSave,
       onSkip,
     });
@@ -376,7 +384,7 @@ export default function HomeCityPicker({
         <Button
           title="Skip for now"
           variant="ghost"
-          disabled={busy}
+          disabled={actionBusy}
           onPress={onSkip}
         />
       ) : null}
