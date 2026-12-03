@@ -8,7 +8,11 @@ type SnapshotRow = {
   raw_overall: number;
   distinct_reviewers: number;
   refreshed_at: string;
-  locations: { name: string; neighborhood: string | null; address: string | null };
+  locations: {
+    name: string;
+    neighborhood: string | null;
+    address: string | null;
+  };
 };
 
 export async function fetchRegionGoldenGlass(guide: PublishedMartiniGuide) {

@@ -5,7 +5,10 @@ import JsonLd from "@/components/JsonLd";
 import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
 import { createBreadcrumbList, siteShareImage } from "@/lib/seo";
-import { cityGuidePath, listPublishedMartiniGuides } from "@/lib/publishedMartiniGuides";
+import {
+  cityGuidePath,
+  listPublishedMartiniGuides,
+} from "@/lib/publishedMartiniGuides";
 
 const title = "Martini Guides";
 const description =
@@ -56,22 +59,36 @@ export default async function GuidesPage() {
             </p>
           </div>
         </section>
-        <section aria-labelledby="city-guides" className="mx-auto max-w-5xl px-5 py-10 sm:px-6 sm:py-14">
-          <h2 id="city-guides" className="text-3xl font-black tracking-tight sm:text-4xl">
+        <section
+          aria-labelledby="city-guides"
+          className="mx-auto max-w-5xl px-5 py-10 sm:px-6 sm:py-14"
+        >
+          <h2
+            id="city-guides"
+            className="text-3xl font-black tracking-tight sm:text-4xl"
+          >
             City guides
           </h2>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2">
             {guides.map((guide) => (
-              <li key={cityGuidePath(guide.slug)} className="rounded-lg border border-emerald-950/15 bg-white/55 p-5 sm:p-6">
+              <li
+                key={cityGuidePath(guide.slug)}
+                className="rounded-lg border border-emerald-950/15 bg-white/55 p-5 sm:p-6"
+              >
                 <p className="font-mono text-xs font-bold uppercase tracking-wide text-violet-700">
                   {guide.city_name} · Golden Glass
                 </p>
                 <h3 className="mt-2 text-2xl font-black tracking-tight">
-                  <Link href={cityGuidePath(guide.slug)} className="underline underline-offset-4">
+                  <Link
+                    href={cityGuidePath(guide.slug)}
+                    className="underline underline-offset-4"
+                  >
                     Best Martinis in {guide.city_name}
                   </Link>
                 </h3>
-                <p className="mt-3 leading-7 text-emerald-950/80">See the member-ranked bars, reviewer counts, and directions.</p>
+                <p className="mt-3 leading-7 text-emerald-950/80">
+                  See the member-ranked bars, reviewer counts, and directions.
+                </p>
               </li>
             ))}
           </ul>

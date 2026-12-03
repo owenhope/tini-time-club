@@ -45,10 +45,12 @@ test("without a provider token the plain store URL is used", () => {
 });
 
 test("guide uses the same campaign name in both stores without retagging default Play links", () => {
-  const apple = new URL(appStoreUrl({
-    providerToken: "118000",
-    campaign: VANCOUVER_GUIDE_CAMPAIGN,
-  }));
+  const apple = new URL(
+    appStoreUrl({
+      providerToken: "118000",
+      campaign: VANCOUVER_GUIDE_CAMPAIGN,
+    })
+  );
   const play = new URL(googlePlayUrl(VANCOUVER_GUIDE_CAMPAIGN));
   const referral = new URLSearchParams(play.searchParams.get("referrer"));
 

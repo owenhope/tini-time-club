@@ -19,7 +19,8 @@ export default function MetricoolTracker() {
   const lastPath = useRef<string | null>(null);
 
   useEffect(() => {
-    const eligible = () => pathname === window.location.pathname &&
+    const eligible = () =>
+      pathname === window.location.pathname &&
       canTrackMetricool(window.location.href, document.referrer);
     if (!eligible()) {
       lastPath.current = null;
@@ -28,7 +29,8 @@ export default function MetricoolTracker() {
 
     const track = () => {
       // The script can finish loading after the visitor has navigated away.
-      if (!eligible() || !window.beTracker || lastPath.current === pathname) return;
+      if (!eligible() || !window.beTracker || lastPath.current === pathname)
+        return;
       window.beTracker.t({ hash: TRACKER_ID });
       lastPath.current = pathname;
     };

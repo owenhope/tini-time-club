@@ -5,7 +5,10 @@ type VenueMenuNote = {
   menu: string;
 };
 
-export const venueMenusChecked = { dateTime: "2026-11-30", label: "November 30, 2026" };
+export const venueMenusChecked = {
+  dateTime: "2026-11-30",
+  label: "November 30, 2026",
+};
 
 // Join by stable Tini Time Club venue ID, never rank or display name.
 // These are first-party menu notes, independent of Golden Glass refreshes.
@@ -19,12 +22,14 @@ export const venueMenuNotes: Partial<Record<number, VenueMenuNote>> = {
   17: {
     label: "Martini Hour",
     schedule: "Weekdays, 5–6 p.m.",
-    details: "Traditional, Vesper, lychee and espresso Martinis are $13; Pornstar Martini is $15.",
+    details:
+      "Traditional, Vesper, lychee and espresso Martinis are $13; Pornstar Martini is $15.",
     menu: "https://www.dovetailrestaurant.ca/martini-hour",
   },
   43: {
     label: "Martini menu",
-    details: "The classic, Fifty Fifty and Dirty Martinis are each listed at $11.",
+    details:
+      "The classic, Fifty Fifty and Dirty Martinis are each listed at $11.",
     menu: "https://juneoncambie.com/menu/",
   },
   87: {
@@ -43,7 +48,8 @@ export const venueMenuNotes: Partial<Record<number, VenueMenuNote>> = {
   },
   156: {
     label: "Martini menu",
-    details: "The regular drinks menu lists the $19 Il Brutto Martini and $18 Corso Espresso Martini.",
+    details:
+      "The regular drinks menu lists the $19 Il Brutto Martini and $18 Corso Espresso Martini.",
     menu: "https://www.barcorso.ca/menus",
   },
   29: {
@@ -53,12 +59,14 @@ export const venueMenuNotes: Partial<Record<number, VenueMenuNote>> = {
   },
   89: {
     label: "Venue menu",
-    details: "The Shipyards menu has separate afternoon and late-night happy-hour sections.",
+    details:
+      "The Shipyards menu has separate afternoon and late-night happy-hour sections.",
     menu: "https://joeyrestaurants.com/menu/joey-shipyards",
   },
   39: {
     label: "Martini menu",
-    details: "The drinks menu lists a Dry Martini and the house ¿Como? Martini.",
+    details:
+      "The drinks menu lists a Dry Martini and the house ¿Como? Martini.",
     menu: "https://www.comotaperia.com/pages/menu",
   },
   // Whistler

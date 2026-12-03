@@ -17,7 +17,8 @@ const bootstrapVancouver: PublishedMartiniGuide = {
 };
 
 export const cityGuidePath = (slug: string) => `/guides/best-martinis-${slug}`;
-export const cityGuideCampaign = (slug: string) => `${slug.replaceAll("-", "_")}_guide`;
+export const cityGuideCampaign = (slug: string) =>
+  `${slug.replaceAll("-", "_")}_guide`;
 
 export const listPublishedMartiniGuides = cache(async () => {
   let response;
@@ -35,7 +36,8 @@ export const listPublishedMartiniGuides = cache(async () => {
   }
   if (response.error) {
     // The website can go out before the migration without breaking Vancouver.
-    if (["42P01", "PGRST205"].includes(response.error.code)) return [bootstrapVancouver];
+    if (["42P01", "PGRST205"].includes(response.error.code))
+      return [bootstrapVancouver];
     throw response.error;
   }
   return response.data ?? [];
@@ -44,5 +46,8 @@ export const listPublishedMartiniGuides = cache(async () => {
 export async function resolveCityGuide(segment: string) {
   const slug = /^best-martinis-([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(segment)?.[1];
   if (!slug) return null;
-  return (await listPublishedMartiniGuides()).find((guide) => guide.slug === slug) ?? null;
+  return (
+    (await listPublishedMartiniGuides()).find((guide) => guide.slug === slug) ??
+    null
+  );
 }

@@ -12,7 +12,11 @@ import { venueMenusChecked, venueMenuNotes } from "@/lib/venueMenuNotes";
 import { createBreadcrumbList, siteShareImage } from "@/lib/seo";
 import { formatRating } from "@/lib/format";
 import { fetchRegionGoldenGlass } from "@/lib/publicGoldenGlass";
-import { cityGuideCampaign, cityGuidePath, resolveCityGuide } from "@/lib/publishedMartiniGuides";
+import {
+  cityGuideCampaign,
+  cityGuidePath,
+  resolveCityGuide,
+} from "@/lib/publishedMartiniGuides";
 
 type GuideProps = { params: Promise<{ guide: string }> };
 
@@ -22,7 +26,9 @@ async function getGuide(params: GuideProps["params"]) {
   return guide;
 }
 
-export async function generateMetadata({ params }: GuideProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: GuideProps): Promise<Metadata> {
   const guide = await getGuide(params);
   const title = `Best Martinis in ${guide.city_name}: Golden Glass Rankings`;
   const description = `Find ${guide.city_name}’s member-ranked Martini bars. Compare Golden Glass scores and find addresses, directions, and official menus where available.`;
@@ -68,14 +74,20 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
     ...createBreadcrumbList([
       { name: "Tini Time Club", url: "https://tinitimeclub.com/" },
       { name: "Martini Guides", url: "https://tinitimeclub.com/guides" },
-      { name: `Best Martinis in ${city}`, url: `https://tinitimeclub.com${cityGuidePath(guide.slug)}` },
+      {
+        name: `Best Martinis in ${city}`,
+        url: `https://tinitimeclub.com${cityGuidePath(guide.slug)}`,
+      },
     ]),
   };
   const venues = await fetchRegionGoldenGlass(guide).catch(() => {
-    console.error("Could not load Golden Glass rankings for a published guide.");
+    console.error(
+      "Could not load Golden Glass rankings for a published guide."
+    );
     return null;
   });
-  const hasMenuNotes = venues?.some((venue) => venueMenuNotes[venue.id]) ?? false;
+  const hasMenuNotes =
+    venues?.some((venue) => venueMenuNotes[venue.id]) ?? false;
   const refreshedAt = venues?.[0]?.refreshedAt;
 
   return (
@@ -99,8 +111,8 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
               Best Martinis in {city}
             </h1>
             <p className="mt-5 max-w-2xl text-lg leading-8 text-white/85">
-              The {city} region&apos;s Golden Glass rankings, based on
-              taste and presentation scores from Tini Time Club members.
+              The {city} region&apos;s Golden Glass rankings, based on taste and
+              presentation scores from Tini Time Club members.
             </p>
             {refreshedAt ? (
               <p className="mt-5 text-sm text-white/75">
@@ -116,13 +128,20 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
         <div className="mx-auto max-w-5xl px-5 py-10 sm:px-6 sm:py-14">
           <section aria-labelledby="rankings">
             <span id="martini-hours" className="block scroll-mt-8" />
-            <h2 id="rankings" className="text-3xl font-black tracking-tight sm:text-4xl">
+            <h2
+              id="rankings"
+              className="text-3xl font-black tracking-tight sm:text-4xl"
+            >
               {city} Golden Glass rankings
             </h2>
             {venues === null ? (
-              <p className="mt-4">Rankings are temporarily unavailable. Check back soon.</p>
+              <p className="mt-4">
+                Rankings are temporarily unavailable. Check back soon.
+              </p>
             ) : venues.length === 0 ? (
-              <p className="mt-4">No {city} venues currently qualify for Golden Glass.</p>
+              <p className="mt-4">
+                No {city} venues currently qualify for Golden Glass.
+              </p>
             ) : (
               <ol className="mt-6 grid list-none gap-4 sm:grid-cols-2">
                 {venues.map((venue) => {
@@ -133,35 +152,57 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
                       className="flex flex-col rounded-lg border border-emerald-950/15 bg-white/55 p-5 sm:p-6"
                     >
                       <p className="font-mono text-xs font-bold uppercase tracking-wide text-violet-700">
-                        #{venue.rank}{venue.neighbourhood ? ` · ${venue.neighbourhood}` : ""}
+                        #{venue.rank}
+                        {venue.neighbourhood ? ` · ${venue.neighbourhood}` : ""}
                       </p>
-                      <h3 className="mt-2 text-2xl font-black tracking-tight">{venue.name}</h3>
+                      <h3 className="mt-2 text-2xl font-black tracking-tight">
+                        {venue.name}
+                      </h3>
                       <p className="mt-2 mb-4 text-emerald-950/80">
                         <strong>{formatRating(venue.score)}/5</strong>
-                        {" · "}{venue.reviewers} distinct reviewers
+                        {" · "}
+                        {venue.reviewers} distinct reviewers
                       </p>
                       {venue.address ? (
-                        <p className="mb-4 text-sm leading-6 text-emerald-950/80">{venue.address}</p>
+                        <p className="mb-4 text-sm leading-6 text-emerald-950/80">
+                          {venue.address}
+                        </p>
                       ) : null}
                       {menuNote && (menuNote.details || menuNote.schedule) ? (
                         <div className="mb-4 rounded-md bg-emerald-950/5 p-3 text-sm leading-6">
                           <p className="font-bold">{menuNote.label}</p>
-                          {menuNote.schedule ? <p>{menuNote.schedule}</p> : null}
+                          {menuNote.schedule ? (
+                            <p>{menuNote.schedule}</p>
+                          ) : null}
                           {menuNote.details ? <p>{menuNote.details}</p> : null}
                         </div>
                       ) : null}
                       <div className="mt-auto flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
-                        <GuideVenueLink className="underline underline-offset-4" venueId={String(venue.id)} guideSlug={guide.slug} campaign={campaign}>
-                          View club reviews<span className="sr-only"> for {venue.name}</span>
+                        <GuideVenueLink
+                          className="underline underline-offset-4"
+                          venueId={String(venue.id)}
+                          guideSlug={guide.slug}
+                          campaign={campaign}
+                        >
+                          View club reviews
+                          <span className="sr-only"> for {venue.name}</span>
                         </GuideVenueLink>
                         {venue.address ? (
-                          <a className="underline underline-offset-4" href={directionsUrl(venue.name, venue.address)}>
-                            Get directions<span className="sr-only"> to {venue.name}</span>
+                          <a
+                            className="underline underline-offset-4"
+                            href={directionsUrl(venue.name, venue.address)}
+                          >
+                            Get directions
+                            <span className="sr-only"> to {venue.name}</span>
                           </a>
                         ) : null}
                         {menuNote ? (
-                          <a className="underline underline-offset-4" href={menuNote.menu}>
-                            Official menu<span className="sr-only"> for {venue.name}</span>
+                          <a
+                            className="underline underline-offset-4"
+                            href={menuNote.menu}
+                          >
+                            Official menu
+                            <span className="sr-only"> for {venue.name}</span>
                           </a>
                         ) : null}
                       </div>
@@ -174,13 +215,25 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
 
           {hasMenuNotes ? (
             <p className="mt-4 text-sm leading-6 text-emerald-950/80">
-              Official menus checked <time dateTime={venueMenusChecked.dateTime}>{venueMenusChecked.label}</time>.
-              Prices are in CAD. Check the venue before going; menus and specials can change.
+              Official menus checked{" "}
+              <time dateTime={venueMenusChecked.dateTime}>
+                {venueMenusChecked.label}
+              </time>
+              . Prices are in CAD. Check the venue before going; menus and
+              specials can change.
             </p>
           ) : null}
 
-          <section aria-labelledby="take-it-with-you" className="mt-10 rounded-lg bg-violet-50 p-6 sm:p-8">
-            <h2 id="take-it-with-you" className="text-3xl font-black tracking-tight">Take the next spot with you</h2>
+          <section
+            aria-labelledby="take-it-with-you"
+            className="mt-10 rounded-lg bg-violet-50 p-6 sm:p-8"
+          >
+            <h2
+              id="take-it-with-you"
+              className="text-3xl font-black tracking-tight"
+            >
+              Take the next spot with you
+            </h2>
             <p className="mt-3 max-w-2xl leading-7">
               See the club&apos;s photos and reviews on the map, save a bar for
               later, or log the Martini you tried. Browse without an account.
@@ -204,14 +257,18 @@ export default async function CityMartiniGuidePage({ params }: GuideProps) {
           </section>
 
           <section aria-labelledby="method" className="mt-9 max-w-2xl">
-            <h2 id="method" className="text-xl font-black">How Golden Glass ranks venues</h2>
+            <h2 id="method" className="text-xl font-black">
+              How Golden Glass ranks venues
+            </h2>
             <p className="mt-2 leading-7 text-emerald-950/80">
               A venue needs ratings from at least three different members to
               qualify. Each member contributes one average per venue. The
               displayed score is the member average; Golden Glass also accounts
               for the number of reviewers when determining rank.
             </p>
-            <p className="mt-3 text-sm">For adults of legal drinking age. Please drink responsibly.</p>
+            <p className="mt-3 text-sm">
+              For adults of legal drinking age. Please drink responsibly.
+            </p>
           </section>
         </div>
       </main>
