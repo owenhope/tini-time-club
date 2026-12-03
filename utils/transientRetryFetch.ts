@@ -36,8 +36,10 @@ export const createTransientRetryFetch = ({
     const method = (init?.method ?? "GET").toUpperCase();
     const safeOperation =
       (method === "GET" && url.pathname === "/rest/v1/types") ||
+      (method === "HEAD" && url.pathname === "/rest/v1/followers") ||
       (method === "POST" &&
         [
+          "/rest/v1/rpc/get_profile_favorites",
           "/rest/v1/rpc/register_push_token",
           "/rest/v1/rpc/mark_activity_seen_through",
         ].includes(url.pathname));

@@ -19,6 +19,51 @@ const setup = (statuses: number[], body = "null") => {
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
+it("recovers profile favorites after an empty gateway timeout", async () => {
+  const { client, fetchImpl } = setup([504, 200], "[]");
+  const pending = client
+    .rpc("get_profile_favorites", {
+      p_profile_id: "member",
+      p_before_time: null,
+      p_before_id: null,
+    })
+    .then((r) => r);
+  await jest.runAllTimersAsync();
+  expect(await pending).toMatchObject({ data: [], error: null });
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+  expect(fetchImpl.mock.calls[1]).toEqual(fetchImpl.mock.calls[0]);
+});
+
+it.each(["following_id", "follower_id"])(
+  "recovers the HEAD follower count filtered by %s",
+  async (column) => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 504 }))
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 200,
+          headers: { "content-range": "0-0/7" },
+        })
+      );
+    const client = createClient(url, "test-key", {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        fetch: createTransientRetryFetch({ supabaseUrl: url, fetchImpl }),
+      },
+    });
+    const pending = client
+      .from("followers")
+      .select("*", { count: "exact", head: true })
+      .eq(column, "member")
+      .then((r) => r);
+    await jest.runAllTimersAsync();
+    expect(await pending).toMatchObject({ count: 7, error: null });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl.mock.calls[1]).toEqual(fetchImpl.mock.calls[0]);
+  }
+);
+
 it.each(["register_push_token", "mark_activity_seen_through"])(
   "recovers %s from an empty 504 without changing the payload",
   async (name) => {
@@ -100,6 +145,10 @@ it.each([
   [`${url}/auth/v1/token`, "POST"],
   [`${url}/rest/v1/types`, "POST"],
   [`${url}/functions/v1/app-events`, "POST"],
+  [`${url}/rest/v1/followers`, "POST"],
+  [`${url}/rest/v1/followers`, "DELETE"],
+  [`${url}/rest/v1/rpc/set_location_favorite`, "POST"],
+  ["https://other.test/rest/v1/rpc/get_profile_favorites", "POST"],
 ])(
   "does not replay outside the safe operation list (%s %s)",
   async (target, method) => {
