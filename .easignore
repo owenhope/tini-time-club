@@ -35,7 +35,13 @@ coverage/
 # Mobile builds do not consume the web admin, database project, tests, CI, or
 # repository planning documents.
 admin/
-supabase/
+# The app and Edge Function share this client-safe journey validator.
+supabase/*
+!supabase/functions/
+supabase/functions/*
+!supabase/functions/_shared/
+supabase/functions/_shared/*
+!supabase/functions/_shared/venueJourney.ts
 .github/
 **/__tests__/
 *.md
