@@ -100,6 +100,22 @@ const Settings = () => {
       onPress: () => router.push(routes.notifications()),
     },
     {
+      id: "instagram",
+      title: "TiniTimeClub Instagram",
+      icon: "logo-instagram",
+      onPress: () => {
+        Linking.openURL("https://www.instagram.com/tinitimeclub/").catch(
+          (error) => {
+            reportError("Error opening Instagram:", error);
+            Alert.alert(
+              "Couldn't open Instagram",
+              "Find us on Instagram at @tinitimeclub."
+            );
+          }
+        );
+      },
+    },
+    {
       id: "invite",
       title: "Invite a Friend",
       icon: "paper-plane-outline",

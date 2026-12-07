@@ -1,12 +1,10 @@
-import FeatureHelpButton from "@/components/shared/FeatureHelpButton";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { AppText, PassportIcon } from "@/components/shared";
 import { PassportStamp } from "@/components/passport/passport-stamp";
 import { usePassport } from "@/hooks/usePassport";
-import { makeStyles, useTheme } from "@/theme";
+import { makeStyles } from "@/theme";
 import { getRankProgress } from "@/utils/ranking";
 import { RankGradient } from "@/components/passport/rank-gradient";
 import { routes } from "@/utils/routes";
@@ -29,7 +27,6 @@ export function PassportEntry({
   const router = useRouter();
   const longPressHandled = useRef(false);
   const styles = useStyles();
-  const { colors } = useTheme();
   const [preview, setPreview] = useState<"live" | "empty" | "loading">("live");
   const displayedPassport = preview === "empty" ? null : passport;
   const points =
@@ -77,11 +74,6 @@ export function PassportEntry({
           <AppText variant="eyebrow" style={styles.eyebrow}>
             {ownerLabel} Passport
           </AppText>
-          <Ionicons
-            name="chevron-forward"
-            size={14}
-            color={colors.onHeaderBrand}
-          />
         </View>
         {showSkeleton ? (
           <View style={styles.headerSkeleton} />
@@ -91,11 +83,11 @@ export function PassportEntry({
               <AppText variant="title" style={styles.text}>
                 {rank?.tier?.name ?? "Rank unavailable"}
               </AppText>
-              <AppText variant="label" style={styles.text}>
+              <AppText variant="label" style={styles.muted}>
                 {points ?? "—"} pts
               </AppText>
             </View>
-            <AppText variant="caption" style={styles.muted}>
+            <AppText variant="label" style={styles.muted}>
               {!rank
                 ? "Points unavailable"
                 : rank.next
@@ -149,7 +141,7 @@ export function PassportEntry({
           </View>
         ) : (
           <View style={styles.empty}>
-            <PassportIcon size={23} color={colors.onHeaderBrand} />
+            <PassportIcon size={23} color={styles.text.color} />
             <View style={styles.emptyCopy}>
               <AppText variant="label" style={styles.text}>
                 {profileId
@@ -165,14 +157,6 @@ export function PassportEntry({
           </View>
         )}
       </Pressable>
-      <View style={styles.help}>
-        <FeatureHelpButton
-          label="How your Passport works"
-          href={routes.passportInfo()}
-          color={colors.onHeaderBrand}
-          size={20}
-        />
-      </View>
     </View>
   );
 }
@@ -216,18 +200,14 @@ function PassportEntrySkeleton() {
 }
 
 const useStyles = makeStyles((t) => ({
-  help: {
-    position: "absolute" as const,
-    top: t.spacing.xs,
-    right: t.spacing.xs,
-  },
-  body: { gap: t.spacing.md },
+  body: { gap: t.spacing.sm },
   summary: { gap: t.spacing.xs },
   summaryRow: {
     flexDirection: "row" as const,
     alignItems: "baseline" as const,
-    justifyContent: "space-between" as const,
-    gap: t.spacing.sm,
+    flexWrap: "wrap" as const,
+    columnGap: t.spacing.md,
+    rowGap: t.spacing.xs,
   },
   rankTrack: {
     height: 8,
@@ -244,8 +224,6 @@ const useStyles = makeStyles((t) => ({
     borderRadius: t.radius.card,
   },
   header: {
-    paddingRight: 36,
-    justifyContent: "space-between" as const,
     flexDirection: "row" as const,
     alignItems: "center" as const,
     gap: t.spacing.sm,
@@ -253,6 +231,7 @@ const useStyles = makeStyles((t) => ({
   text: { color: t.colors.onHeaderBrand },
   eyebrow: {
     ...t.typography.eyebrow,
+    flexShrink: 1,
     color: t.colors.onHeaderBrand,
     opacity: 0.72,
   },
