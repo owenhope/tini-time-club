@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { DayCount } from "@/lib/bucket";
 
 const W = 600;
 const H = 160;
@@ -16,9 +15,13 @@ export default function LineChart({
   data,
   color = "#7c5ce0",
   unit = "events",
+  summary,
+  percentage = false,
 }: {
   title: string;
-  data: DayCount[];
+  data: { day: string; count: number | null }[];
+  summary?: string;
+  percentage?: boolean;
   color?: string;
   /** Noun for the tooltip, e.g. "reviews", "signups". */
   unit?: string;
@@ -26,8 +29,8 @@ export default function LineChart({
   const svgRef = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
 
-  const total = data.reduce((sum, d) => sum + d.count, 0);
-  const max = Math.max(1, ...data.map((d) => d.count));
+  const total = data.reduce((sum, d) => sum + (d.count ?? 0), 0);
+  const max = Math.max(1, ...data.map((d) => d.count ?? 0));
   const innerW = W - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom - 14;
 
@@ -37,16 +40,20 @@ export default function LineChart({
   const y = (count: number) => PAD.top + innerH - (count / max) * innerH;
 
   const linePath = data
-    .map(
-      (d, i) =>
-        `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(d.count).toFixed(1)}`
+    .map((d, i) =>
+      d.count === null
+        ? ""
+        : `${i === 0 || data[i - 1].count === null ? "M" : "L"}${x(i).toFixed(1)},${y(d.count).toFixed(1)}`
     )
     .join(" ");
-  const areaPath = `${linePath} L${x(data.length - 1).toFixed(1)},${
-    PAD.top + innerH
-  } L${x(0).toFixed(1)},${PAD.top + innerH} Z`;
+  const areaPath = data.some((d) => d.count === null)
+    ? ""
+    : `${linePath} L${x(data.length - 1).toFixed(1)},${PAD.top + innerH} L${x(0).toFixed(1)},${PAD.top + innerH} Z`;
+  const ticks = percentage ? 4 : Math.min(4, max);
+  const format = (value: number) =>
+    percentage ? value.toFixed(1) : value.toLocaleString();
+  const headline = summary ?? `${format(total)} ${unit}`;
 
-  const ticks = max <= 4 ? max : 4;
   const gradientId = `lc-${title.replace(/[^a-z0-9]/gi, "")}`;
 
   const onMove = (event: React.MouseEvent<SVGSVGElement>) => {
@@ -72,13 +79,11 @@ export default function LineChart({
     <div className="rounded-lg border border-stone-200 bg-white p-5">
       <div className="flex items-baseline justify-between">
         <h2 className="font-semibold">{title}</h2>
-        <span className="text-sm text-stone-500">
-          {total} {unit}
-        </span>
+        <span className="text-sm text-stone-500">{headline}</span>
       </div>
 
       <div className="relative mt-3">
-        {hovered && hover != null ? (
+        {hovered && hovered.count !== null && hover != null ? (
           <div
             className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-stone-900 px-3.5 py-2 text-sm text-white shadow-lg"
             style={{
@@ -87,7 +92,7 @@ export default function LineChart({
             }}
           >
             <span className="block font-semibold">
-              {hovered.count} {unit}
+              {format(hovered.count)} {unit}
             </span>
             <span className="block text-stone-300">
               {prettyDay(hovered.day)}
@@ -100,7 +105,7 @@ export default function LineChart({
           viewBox={`0 0 ${W} ${H}`}
           className="w-full"
           role="img"
-          aria-label={`${title}: ${total} ${unit} across ${data.length} days`}
+          aria-label={`${title}: ${headline} across ${data.length} days; gaps indicate unavailable data`}
           onMouseMove={onMove}
           onMouseLeave={() => setHover(null)}
         >
@@ -112,7 +117,9 @@ export default function LineChart({
           </defs>
 
           {Array.from({ length: ticks + 1 }, (_, i) => {
-            const value = Math.round((max / ticks) * i);
+            const value = percentage
+              ? ((max / ticks) * i).toFixed(1)
+              : Math.round((max / ticks) * i);
             const gy = y((max / ticks) * i);
             return (
               <g key={i}>
@@ -139,6 +146,20 @@ export default function LineChart({
 
           {data.length > 0 && (
             <>
+              {data.map((d, i) =>
+                d.count !== null &&
+                (data.length === 1 ||
+                  (data[i - 1]?.count == null &&
+                    data[i + 1]?.count == null)) ? (
+                  <circle
+                    key={d.day}
+                    cx={x(i)}
+                    cy={y(d.count)}
+                    r="3"
+                    fill={color}
+                  />
+                ) : null
+              )}
               <path d={areaPath} fill={`url(#${gradientId})`} />
               <path
                 d={linePath}
@@ -148,7 +169,7 @@ export default function LineChart({
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
-              {hovered && hover != null && (
+              {hovered && hovered.count !== null && hover != null && (
                 <>
                   <line
                     x1={x(hover)}

@@ -11,7 +11,7 @@ import {
   formatNotificationSentValue,
   humanizeNotificationKind,
 } from "@/lib/notificationKinds";
-import { upcomingReminders } from "@/lib/martiniReminders";
+import { reminderCalendarPreview } from "@/lib/martiniReminders";
 import { parsePagination } from "@/lib/pagination";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +50,7 @@ export default async function NotificationsPage({
     page: params.upage,
     per: params.uper,
   });
-  const allReminders = upcomingReminders(
+  const allReminders = reminderCalendarPreview(
     new Date(),
     REMINDER_WEEKS,
     REMINDER_HOUR
@@ -168,7 +168,8 @@ export default async function NotificationsPage({
           <h2 className="border-b border-stone-200 px-5 py-3 font-semibold">
             Upcoming Tini Time reminders{" "}
             <span className="font-normal text-stone-400">
-              (Fridays and holidays, 4pm member-local time)
+              (today onward in Vancouver; Fridays and holidays, 4pm member-local
+              time)
             </span>
           </h2>
           <table className="w-full text-left text-sm">

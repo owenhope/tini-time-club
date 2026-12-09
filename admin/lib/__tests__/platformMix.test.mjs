@@ -94,12 +94,8 @@ test("summarizes devices across a date range", () => {
 
   assert.deepEqual(usage.members, { ios: 1, android: 1, other: 0 });
   assert.deepEqual(usage.visitors, { ios: 0, android: 1, other: 0 });
-  assert.deepEqual(
-    usage.versions.map((v) => [v.platform, v.version, v.installations]),
-    [
-      ["android", "4.9.0", 1],
-      ["android", "Unknown", 1],
-      ["ios", "4.9.0", 1],
-    ]
-  );
+  assert.deepEqual(usage.versions, [
+    { version: "4.9.0", ios: 1, android: 1, other: 0 },
+    { version: "Unknown", ios: 0, android: 1, other: 0 },
+  ]);
 });

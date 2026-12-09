@@ -2,6 +2,7 @@ import AdminActionForm from "@/components/AdminActionForm";
 import AdminSubmitButton from "@/components/AdminSubmitButton";
 import Link from "next/link";
 import { logout } from "@/lib/actions";
+import AdminNavGroup from "@/components/AdminNavGroup";
 import ThemeToggle from "@/components/ThemeToggle";
 
 type ActiveSection =
@@ -9,7 +10,10 @@ type ActiveSection =
   | "live"
   | "health"
   | "users"
-  | "store-reviews"
+  | "marketing-web"
+  | "marketing-app-store"
+  | "marketing-play-store"
+  | "marketing-social"
   | "reviews"
   | "locations"
   | "claims"
@@ -45,6 +49,21 @@ const CORE_NAV = [
   },
 ] as const;
 
+const MARKETING_NAV = [
+  { href: "/admin/marketing/web", key: "marketing-web", label: "Web" },
+  {
+    href: "/admin/marketing/app-store",
+    key: "marketing-app-store",
+    label: "App Store",
+  },
+  {
+    href: "/admin/marketing/play-store",
+    key: "marketing-play-store",
+    label: "Google Play",
+  },
+  { href: "/admin/marketing/social", key: "marketing-social", label: "Social" },
+] as const;
+
 const MODERATION_NAV = [
   { href: "/admin/claims", key: "claims", label: "Claims" },
   { href: "/admin/inquiries", key: "inquiries", label: "Inquiries" },
@@ -52,11 +71,6 @@ const MODERATION_NAV = [
 ] as const;
 
 const SECONDARY_NAV = [
-  {
-    href: "/admin/store-reviews",
-    key: "store-reviews",
-    label: "App store reviews",
-  },
   { href: "/admin/emails", key: "emails", label: "Emails" },
   {
     href: "/admin/share-preview",
@@ -74,6 +88,7 @@ const navLink = (
     <Link
       key={item.key}
       href={item.href}
+      aria-current={isActive ? "page" : undefined}
       className={`group flex items-center justify-between rounded-lg px-3 py-2 text-sm transition ${
         isActive
           ? "bg-emerald-900 text-white shadow-sm"
@@ -105,7 +120,7 @@ export default function AdminShell({
     <div className="admin-theme min-h-screen bg-stone-50 text-stone-900">
       <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-stone-200 bg-white px-4 py-5 xl:block">
         <div className="flex h-full flex-col">
-          <Link href="/admin" className="block rounded-lg px-2">
+          <Link href="/admin" className="block shrink-0 rounded-lg px-2">
             <span className="block text-lg font-black tracking-tight text-emerald-950">
               tini time club<span className="text-violet-500">.</span>
             </span>
@@ -114,7 +129,10 @@ export default function AdminShell({
             </span>
           </Link>
 
-          <nav className="mt-8 space-y-6" aria-label="Admin">
+          <nav
+            className="mt-8 min-h-0 flex-1 space-y-6 overflow-y-auto pb-4"
+            aria-label="Admin"
+          >
             <div>
               <p className="mb-2 px-3 text-[11px] font-black uppercase tracking-[0.18em] text-stone-400">
                 Core
@@ -124,40 +142,32 @@ export default function AdminShell({
               </div>
             </div>
 
-            <div>
-              <p className="mb-2 px-3 text-[11px] font-black uppercase tracking-[0.18em] text-stone-400">
-                Moderation
-              </p>
-              <div className="space-y-1">
-                {MODERATION_NAV.map((item) => navLink(item, active))}
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-2 px-3 text-[11px] font-black uppercase tracking-[0.18em] text-stone-400">
-                Tools
-              </p>
-              <div className="space-y-1">
-                {SECONDARY_NAV.map((item) => navLink(item, active))}
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-2 px-3 text-[11px] font-black uppercase tracking-[0.18em] text-stone-400">
-                Account
-              </p>
-              <ThemeToggle />
-              <AdminActionForm action={logout}>
-                <AdminSubmitButton
-                  pendingLabel="Signing out…"
-                  type="submit"
-                  className="w-full rounded-lg px-3 py-2 text-left text-sm font-bold text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
-                >
-                  Sign out
-                </AdminSubmitButton>
-              </AdminActionForm>
-            </div>
+            <AdminNavGroup title="Marketing">
+              {MARKETING_NAV.map((item) => navLink(item, active))}
+            </AdminNavGroup>
+            <AdminNavGroup title="Moderation">
+              {MODERATION_NAV.map((item) => navLink(item, active))}
+            </AdminNavGroup>
+            <AdminNavGroup title="Tools">
+              {SECONDARY_NAV.map((item) => navLink(item, active))}
+            </AdminNavGroup>
           </nav>
+
+          <div className="shrink-0 border-t border-stone-200 pt-4">
+            <p className="mb-2 px-3 text-[11px] font-black uppercase tracking-[0.18em] text-stone-400">
+              Account
+            </p>
+            <ThemeToggle />
+            <AdminActionForm action={logout}>
+              <AdminSubmitButton
+                pendingLabel="Signing out…"
+                type="submit"
+                className="w-full rounded-lg px-3 py-2 text-left text-sm font-bold text-stone-600 transition hover:bg-stone-100 hover:text-stone-900"
+              >
+                Sign out
+              </AdminSubmitButton>
+            </AdminActionForm>
+          </div>
         </div>
       </aside>
 
@@ -183,9 +193,12 @@ export default function AdminShell({
           className="mt-3 flex gap-1 overflow-x-auto pb-1"
           aria-label="Admin"
         >
-          {[...CORE_NAV, ...MODERATION_NAV, ...SECONDARY_NAV].map((item) =>
-            navLink(item, active)
-          )}
+          {[
+            ...CORE_NAV,
+            ...MARKETING_NAV,
+            ...MODERATION_NAV,
+            ...SECONDARY_NAV,
+          ].map((item) => navLink(item, active))}
         </nav>
       </header>
 

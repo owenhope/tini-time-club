@@ -336,3 +336,27 @@ export const upcomingReminders = (
   }
   return reminders;
 };
+
+/**
+ * Calendar preview, including today: a shared message is still relevant while
+ * members in other time zones are waiting for their device-local reminder.
+ * Use an explicit operator calendar instead of the deployment server's clock.
+ * Returned dates represent calendar labels, not delivery instants.
+ */
+export const reminderCalendarPreview = (
+  now: Date,
+  weeks: number,
+  hour: number,
+  timeZone = "America/Vancouver"
+): ScheduledReminder[] => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(now);
+  const value = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value);
+  const startOfDay = new Date(value("year"), value("month") - 1, value("day"));
+  return upcomingReminders(startOfDay, weeks, hour);
+};

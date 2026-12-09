@@ -163,3 +163,92 @@ The admin page at `/admin/store-reviews` reads written reviews directly from the
 - Google Play service account with the Android Publisher API enabled and review access to `com.ohope.tinitimeclub` in Play Console: `GOOGLE_PLAY_CLIENT_EMAIL` and `GOOGLE_PLAY_PRIVATE_KEY` (client_email and private_key from the service account credentials).
 
 Private keys accept PEM newlines or escaped newline characters. Google Play's reviews API covers the last seven days of activity. The dashboard does not archive reviews.
+
+### Marketing reports
+
+Marketing lives at `/admin/marketing/web`, `/admin/marketing/app-store`, and
+`/admin/marketing/social`. The old `/admin/store-reviews` URL redirects to App
+Store and preserves both review pagination cursors. Review averages describe
+only the displayed written reviews, not all-time store ratings.
+
+Web and Social read directly from their source APIs; Metricool is not a reporting
+dependency. Provider adapters return the shared `MarketingReport` shape, keeping
+page rendering independent of the provider. Missing configuration, failed reads,
+and unavailable metrics never become zeroes. These are request-time reports, not
+a historical warehouse. Each report states its own reporting window.
+
+Configure these **server-only** environment variables in the admin deployment:
+
+- Web: `GA4_PROPERTY_ID` (numeric property ID, not the G- measurement ID),
+  `GA4_CLIENT_EMAIL`, `GA4_PRIVATE_KEY`. Enable the Google Analytics Data API and
+  grant that service account Viewer access to the property. Only web-platform
+  traffic is requested, using the shared 7/30/90-day and custom date controls.
+  Calendar dates are interpreted in the property's timezone; today may be
+  incomplete. Headline metrics compare the preceding equal-length period.
+  Daily charts cover sessions, page views, and engaged sessions. Acquisition
+  shows channels and the top 20 session source/medium pairs.
+- Social: `INSTAGRAM_ACCOUNT_ID`, `INSTAGRAM_ACCESS_TOKEN`, and optionally
+  `META_GRAPH_API_VERSION` (default `v27.0`). This adapter uses Instagram API with
+  Facebook Login: a professional Instagram account linked to a Facebook Page,
+  with a token authorized for Instagram insights (`instagram_basic`,
+  `instagram_manage_insights`, and the applicable Page permissions). It requests
+  reach, views, and total interactions directly from Meta for 28 complete UTC
+  days. Refresh expiring tokens through the account's normal secret-management
+  process. Other social platforms are not yet integrated.
+- App Store and Google Play reviews use the existing credentials documented
+  above. Apple download, impression, and conversion reports are not integrated;
+  the App Store page labels this explicitly and links to the store consoles.
+
+Do not paste credentials into source files or the browser. API response bodies
+and credentials are never included in reporting error messages.
+
+API references: [Google Analytics runReport](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport)
+and [Meta Instagram insights](https://developers.facebook.com/docs/graph-api/reference/shadow-ig-user/insights).
+
+The reminder preview includes today's message throughout the Vancouver calendar
+day. It is a calendar preview, not a delivery queue; native reminders still fire
+at 4pm in each member's device timezone.
+
+Social post performance uses the shared date picker to select **publication
+dates in UTC**, while the account snapshot stays on the last 28 complete days.
+Post insights are lifetime organic totals, not engagement events within the
+selected date window. Engagement rate is lifetime interactions divided by reach;
+zero or unavailable reach leaves the rate unavailable. Paid/boosted counts may
+differ from the combined Instagram UI. Posts with failed insights retain their
+available public likes/comments and show dashes for unavailable values.
+
+The post reader scans at most 500 recent media objects and displays at most 100
+matching posts, with a visible truncation notice. It fetches insights with bounded
+concurrency and never follows token-bearing pagination URLs; only cursor values
+are sent to the fixed Meta host. The chart ranks the top ten available interaction
+counts. Meta may delay insights by up to 48 hours.
+
+### Store acquisition analytics
+
+The separate Marketing → App Store and Google Play pages share the 7/30/90-day and custom date controls
+with Web and Social. Each store has its own reviews. Acquisition filters do not filter written reviews.
+
+Apple uses `APP_STORE_ANALYTICS_KEY_ID`, `APP_STORE_ANALYTICS_ISSUER_ID`, and
+`APP_STORE_ANALYTICS_PRIVATE_KEY`, separately from the review key. An ONGOING
+and a ONE_TIME_SNAPSHOT analytics report request must exist for the app.
+Initial reports take 1–2 days. Standard downloads and discovery reports are
+read as gzip TSV segments; the newest processing-date partition replaces earlier
+versions of the same event date. Downloads include first-time and redownloads,
+not updates/restores. Icon impressions are non-unique and exclude page views.
+The displayed downloads/impressions ratio is **not** Apple's deduplicated
+unique-device conversion rate. Missing days stay null, not zero.
+
+Google Play uses the existing `GOOGLE_PLAY_CLIENT_EMAIL` and
+`GOOGLE_PLAY_PRIVATE_KEY`, plus `GOOGLE_PLAY_REPORTS_BUCKET` (bucket name only,
+`pubsite_prod_rev_…`). Give that service account global **View app information**
+access in Play Console. The Storage read-only OAuth scope reads monthly
+`stats/installs/*_country.csv` and `stats/store_performance/*_country.csv`
+exports. Only one breakdown is used to avoid double counting. CSV decoding
+supports UTF-16 BOMs and quoted fields. Device installs, daily listing visitors,
+and listing acquisitions/visitors conversion are distinct metrics; these exports
+do not provide total store impressions. Google reports can lag 3–7 days.
+
+Reports are cached for 15 minutes. Missing credentials, pending reports, errors,
+and reported zeroes are distinct states. Conversion summaries use weighted
+ratios, only on dates with both numerator and denominator, never summed daily
+percentages. Credentials and signed report URLs stay on the server.

@@ -11,7 +11,7 @@ export default function FeatureSection({
   /** Anchor target for the sub-nav. */
   id: string;
   title: string;
-  description: string;
+  description?: string;
   /** Where to go to work with this feature's underlying rows. */
   link?: { href: string; label: string };
   children: React.ReactNode;
@@ -22,7 +22,9 @@ export default function FeatureSection({
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold tracking-tight">{title}</h2>
-          <p className="mt-0.5 text-sm text-stone-500">{description}</p>
+          {description && (
+            <p className="mt-0.5 text-sm text-stone-500">{description}</p>
+          )}
         </div>
         {link ? (
           <Link

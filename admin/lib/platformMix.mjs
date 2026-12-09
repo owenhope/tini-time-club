@@ -122,8 +122,9 @@ export const platformsByUser = (rows) => {
 
 /**
  * Device breakdown for a date range from app_usage_daily: distinct members
- * and anonymous installations per platform, plus installations per app
- * version (each installation counted at the newest version it ran).
+ * and anonymous installations per platform, plus one row per app version
+ * with its installations split by platform (each installation counted at
+ * the newest version it ran).
  *
  * @param {DailyUsageRow[]} rows
  */
@@ -160,23 +161,21 @@ export const summarizeDeviceUsage = (rows) => {
     }
   }
 
-  /** @type {Map<string, {platform: string, version: string, installations: number}>} */
+  /** @type {Map<string, {version: string} & PlatformCounts>} */
   const versionCounts = new Map();
   for (const { platform, version } of latestByInstallation.values()) {
     const label = version ?? "Unknown";
-    const key = `${platform}:${label}`;
-    const entry = versionCounts.get(key) ?? {
-      platform,
+    const entry = versionCounts.get(label) ?? {
       version: label,
-      installations: 0,
+      ...emptyCounts(),
     };
-    entry.installations += 1;
-    versionCounts.set(key, entry);
+    entry[platformBucket(platform)] += 1;
+    versionCounts.set(label, entry);
   }
 
+  // One row per version, newest first, with installations split by platform.
   const versions = [...versionCounts.values()].sort(
     (a, b) =>
-      a.platform.localeCompare(b.platform) ||
       Number(a.version === "Unknown") - Number(b.version === "Unknown") ||
       b.version.localeCompare(a.version, undefined, { numeric: true })
   );

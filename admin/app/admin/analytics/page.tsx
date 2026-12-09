@@ -7,7 +7,6 @@ import LineChart from "@/components/LineChart";
 import MetricTile from "@/components/MetricTile";
 import { fetchAnalyticsOverview } from "@/lib/analytics/overview";
 import { fetchDeviceUsage } from "@/lib/platformData";
-import { platformLabel } from "@/lib/platformMix.mjs";
 import { parseRange } from "@/lib/range";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +21,7 @@ export default async function AnalyticsOverviewPage({
     fetchAnalyticsOverview(range),
     fetchDeviceUsage(range),
   ]);
+  const showOtherVersions = devices.versions.some((v) => v.other > 0);
   const memberPlatformTotal =
     devices.members.ios + devices.members.android + devices.members.other;
   const memberPlatformRows = (
@@ -170,7 +170,11 @@ export default async function AnalyticsOverviewPage({
               unit="members"
             />
             <DataTable
-              columns={["Platform", "App version", "Installations"]}
+              columns={
+                showOtherVersions
+                  ? ["App version", "iOS", "Android", "Other"]
+                  : ["App version", "iOS", "Android"]
+              }
               empty={
                 devices.versions.length === 0 ? (
                   <EmptyState>No app opens in this period.</EmptyState>
@@ -178,16 +182,13 @@ export default async function AnalyticsOverviewPage({
               }
             >
               {devices.versions.map((version) => (
-                <tr key={`${version.platform}:${version.version}`}>
-                  <td className="px-4 py-3 font-bold text-stone-900">
-                    {platformLabel(version.platform)}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-stone-700">
+                <tr key={version.version}>
+                  <td className="px-4 py-3 font-mono font-bold text-stone-900">
                     {version.version}
                   </td>
-                  <td className="px-4 py-3 font-mono tabular-nums text-stone-700">
-                    {version.installations.toLocaleString()}
-                  </td>
+                  <VersionCount value={version.ios} />
+                  <VersionCount value={version.android} />
+                  {showOtherVersions && <VersionCount value={version.other} />}
                 </tr>
               ))}
             </DataTable>
@@ -195,5 +196,15 @@ export default async function AnalyticsOverviewPage({
         </FeatureSection>
       </main>
     </AdminShell>
+  );
+}
+
+function VersionCount({ value }: { value: number }) {
+  return (
+    <td
+      className={`px-4 py-3 font-mono tabular-nums ${value > 0 ? "text-stone-700" : "text-stone-400"}`}
+    >
+      {value > 0 ? value.toLocaleString() : "—"}
+    </td>
   );
 }
