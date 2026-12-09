@@ -35,13 +35,24 @@ export interface FeedVenueCard {
   area: FeedCardArea | null;
 }
 
-/** Shown when the member's own area has no reviewed venues at all. */
-export interface FirstReviewPromptCard {
-  kind: "first_review_prompt";
-  venueId: "first-review";
+/**
+ * A call to action in a card slot:
+ * - first_review_prompt: the member's area has no reviewed venues at all.
+ * - past_drink_prompt: a member who hasn't posted in two weeks is invited to
+ *   post a Martini they've already had, from their camera roll.
+ * Each appears at most once a week, and at most one per refresh.
+ */
+export type FeedPromptKind = "first_review_prompt" | "past_drink_prompt";
+
+export interface FeedPromptCard {
+  kind: FeedPromptKind;
+  venueId: "first-review" | "past-drink";
 }
 
-export type FeedCard = FeedVenueCard | FirstReviewPromptCard;
+export type FeedCard = FeedVenueCard | FeedPromptCard;
+
+export const isFeedPromptCard = (card: FeedCard): card is FeedPromptCard =>
+  card.kind === "first_review_prompt" || card.kind === "past_drink_prompt";
 
 export interface FeedCardContext {
   basis: FeedCardArea["basis"];
@@ -50,7 +61,12 @@ export interface FeedCardContext {
 }
 
 const SHOWN_KEY = "feed-venue-cards:shown:v1";
-const PROMPT_SHOWN_KEY = "feed-venue-cards:first-review-prompt:v1";
+const PROMPT_SHOWN_KEYS: Record<FeedPromptKind, string> = {
+  first_review_prompt: "feed-venue-cards:first-review-prompt:v1",
+  past_drink_prompt: "feed-venue-cards:past-drink-prompt:v1",
+};
+/** Members who haven't posted for this long are offered the past-drink card. */
+export const PAST_DRINK_QUIET_MS = 14 * 24 * 60 * 60 * 1000;
 export const CARD_REPEAT_MS = 7 * 24 * 60 * 60 * 1000;
 export const CARDS_PER_REFRESH = 10;
 
@@ -145,22 +161,40 @@ export const markVenueCardShown = async (venueId: string, now = Date.now()) => {
   }
 };
 
-/** The first-review prompt appears at most once a week. */
-export const firstReviewPromptDue = async (now = Date.now()) => {
+/** Each prompt appears at most once a week. */
+export const feedPromptDue = async (kind: FeedPromptKind, now = Date.now()) => {
   try {
-    const last = Number(await AsyncStorage.getItem(PROMPT_SHOWN_KEY));
+    const last = Number(await AsyncStorage.getItem(PROMPT_SHOWN_KEYS[kind]));
     return !Number.isFinite(last) || last <= 0 || now - last >= CARD_REPEAT_MS;
   } catch {
     return false;
   }
 };
 
-export const markFirstReviewPromptShown = async (now = Date.now()) => {
+export const markFeedPromptShown = async (
+  kind: FeedPromptKind,
+  now = Date.now()
+) => {
   try {
-    await AsyncStorage.setItem(PROMPT_SHOWN_KEY, String(now));
+    await AsyncStorage.setItem(PROMPT_SHOWN_KEYS[kind], String(now));
   } catch (error) {
-    warn("[FeedVenueCards] Unable to remember the first-review prompt:", error);
+    warn("[FeedVenueCards] Unable to remember a feed prompt:", error);
   }
+};
+
+/** True when the member has never posted, or not for two weeks. */
+export const memberIsQuiet = async (memberId: string, now = Date.now()) => {
+  const { data, error } = await supabase
+    .from("reviews")
+    .select("inserted_at")
+    .eq("user_id", memberId)
+    .order("inserted_at", { ascending: false })
+    .limit(1);
+  if (error) throw error;
+  const latest = Array.isArray(data) ? data[0]?.inserted_at : null;
+  if (typeof latest !== "string") return true;
+  const at = Date.parse(latest);
+  return !Number.isFinite(at) || now - at >= PAST_DRINK_QUIET_MS;
 };
 
 /**
@@ -187,7 +221,9 @@ const coarsePosition = async (): Promise<{
   }
 };
 
-export async function getFeedVenueCards(): Promise<FeedCard[]> {
+export async function getFeedVenueCards({
+  memberId,
+}: { memberId?: string | null } = {}): Promise<FeedCard[]> {
   try {
     const [position, exclude] = await Promise.all([
       coarsePosition(),
@@ -205,11 +241,27 @@ export async function getFeedVenueCards(): Promise<FeedCard[]> {
     const venueCards = (Array.isArray(payload.cards) ? payload.cards : [])
       .map((card) => decodeFeedVenueCard(card, context))
       .filter((card): card is FeedVenueCard => card !== null);
-    const prompt: FirstReviewPromptCard[] =
-      context?.nearbyEmpty && (await firstReviewPromptDue())
-        ? [{ kind: "first_review_prompt", venueId: "first-review" }]
-        : [];
-    return [...prompt, ...venueCards];
+
+    // One prompt per refresh. An empty area comes first; otherwise a quiet
+    // member gets the past-drink card in the second slot, after one venue.
+    if (context?.nearbyEmpty && (await feedPromptDue("first_review_prompt"))) {
+      return [
+        { kind: "first_review_prompt", venueId: "first-review" },
+        ...venueCards,
+      ];
+    }
+    if (
+      memberId &&
+      (await feedPromptDue("past_drink_prompt")) &&
+      (await memberIsQuiet(memberId).catch(() => false))
+    ) {
+      const prompt: FeedPromptCard = {
+        kind: "past_drink_prompt",
+        venueId: "past-drink",
+      };
+      return [...venueCards.slice(0, 1), prompt, ...venueCards.slice(1)];
+    }
+    return venueCards;
   } catch (error) {
     warn("[FeedVenueCards] Unable to load venue cards:", error);
     return [];

@@ -27,6 +27,8 @@ const ALLOWED_EVENTS = new Set([
   "feed_venue_card_opened",
   "feed_review_prompt_shown",
   "feed_review_prompt_opened",
+  "feed_past_drink_prompt_shown",
+  "feed_past_drink_prompt_opened",
   "venue_viewed",
   "venue_save_requested",
   "venue_save_resumed",

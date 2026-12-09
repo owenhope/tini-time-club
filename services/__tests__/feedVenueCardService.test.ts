@@ -1,6 +1,16 @@
 const mockRpc = jest.fn();
+const mockLatestReview = jest.fn();
 jest.mock("@/utils/supabase", () => ({
-  supabase: { rpc: (...args: unknown[]) => mockRpc(...args) },
+  supabase: {
+    rpc: (...args: unknown[]) => mockRpc(...args),
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          order: () => ({ limit: () => mockLatestReview() }),
+        }),
+      }),
+    }),
+  },
 }));
 const mockPermissions = jest.fn();
 const mockLastKnown = jest.fn();
@@ -17,9 +27,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   CARD_REPEAT_MS,
   decodeFeedVenueCard,
-  firstReviewPromptDue,
+  feedPromptDue,
   getFeedVenueCards,
-  markFirstReviewPromptShown,
+  markFeedPromptShown,
+  PAST_DRINK_QUIET_MS,
   markVenueCardShown,
   recentlyShownVenueIds,
 } from "@/services/feedVenueCardService";
@@ -133,7 +144,7 @@ describe("getFeedVenueCards", () => {
       "first_review_prompt",
       "top_near_you",
     ]);
-    await markFirstReviewPromptShown();
+    await markFeedPromptShown("first_review_prompt");
     const second = await getFeedVenueCards();
     expect(second.map((card) => card.kind)).toEqual(["top_near_you"]);
   });
@@ -153,7 +164,92 @@ it("forgets shown cards after a week", async () => {
 });
 
 it("makes the prompt due again after a week", async () => {
-  await markFirstReviewPromptShown(1_000);
-  expect(await firstReviewPromptDue(1_000 + CARD_REPEAT_MS - 1)).toBe(false);
-  expect(await firstReviewPromptDue(1_000 + CARD_REPEAT_MS)).toBe(true);
+  await markFeedPromptShown("first_review_prompt", 1_000);
+  expect(
+    await feedPromptDue("first_review_prompt", 1_000 + CARD_REPEAT_MS - 1)
+  ).toBe(false);
+  expect(
+    await feedPromptDue("first_review_prompt", 1_000 + CARD_REPEAT_MS)
+  ).toBe(true);
+  expect(await feedPromptDue("past_drink_prompt", 1_000)).toBe(true);
+});
+
+describe("past-drink prompt", () => {
+  const topCard = (id: number) => ({
+    kind: "top_near_you",
+    venueId: id,
+    venue: { ...venue, id },
+  });
+  const localCards = {
+    data: {
+      cards: [topCard(50), topCard(51)],
+      context: { basis: "device", widened: false, nearbyEmpty: false },
+    },
+    error: null,
+  };
+
+  it("goes in the second slot for a member who hasn't posted in two weeks", async () => {
+    mockRpc.mockResolvedValue(localCards);
+    mockLatestReview.mockResolvedValue({
+      data: [
+        {
+          inserted_at: new Date(
+            Date.now() - PAST_DRINK_QUIET_MS - 60_000
+          ).toISOString(),
+        },
+      ],
+      error: null,
+    });
+    const cards = await getFeedVenueCards({ memberId: "member-1" });
+    expect(cards.map((card) => card.kind)).toEqual([
+      "top_near_you",
+      "past_drink_prompt",
+      "top_near_you",
+    ]);
+  });
+
+  it("is offered to members who have never posted", async () => {
+    mockRpc.mockResolvedValue(localCards);
+    mockLatestReview.mockResolvedValue({ data: [], error: null });
+    const cards = await getFeedVenueCards({ memberId: "member-1" });
+    expect(cards.some((card) => card.kind === "past_drink_prompt")).toBe(true);
+  });
+
+  it("is not offered to recent posters, visitors, or twice in a week", async () => {
+    mockRpc.mockResolvedValue(localCards);
+    mockLatestReview.mockResolvedValue({
+      data: [{ inserted_at: new Date().toISOString() }],
+      error: null,
+    });
+    const recent = await getFeedVenueCards({ memberId: "member-1" });
+    expect(recent.some((card) => card.kind === "past_drink_prompt")).toBe(
+      false
+    );
+
+    mockLatestReview.mockResolvedValue({ data: [], error: null });
+    const visitor = await getFeedVenueCards();
+    expect(visitor.some((card) => card.kind === "past_drink_prompt")).toBe(
+      false
+    );
+
+    await markFeedPromptShown("past_drink_prompt");
+    const again = await getFeedVenueCards({ memberId: "member-1" });
+    expect(again.some((card) => card.kind === "past_drink_prompt")).toBe(false);
+  });
+
+  it("gives way to the first-review prompt in an empty area", async () => {
+    mockRpc.mockResolvedValue({
+      data: {
+        cards: [topCard(50)],
+        context: { basis: "device", widened: true, nearbyEmpty: true },
+      },
+      error: null,
+    });
+    mockLatestReview.mockResolvedValue({ data: [], error: null });
+    const cards = await getFeedVenueCards({ memberId: "member-1" });
+    expect(cards.map((card) => card.kind)).toEqual([
+      "first_review_prompt",
+      "top_near_you",
+    ]);
+  });
 });

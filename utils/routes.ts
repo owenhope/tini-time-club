@@ -20,6 +20,15 @@ export type ReviewLocationParams = {
   locationLon?: string;
 };
 
+/**
+ * Opens the composer on the photo library, for a Martini already had. The
+ * Review tab stays mounted, so each request carries a fresh token.
+ */
+export type ReviewStartParams = {
+  start: "library";
+  startToken: string;
+};
+
 /** Params that reopen an existing review in the composer. */
 export type EditReviewParams = {
   editReviewId: string;
@@ -163,7 +172,9 @@ export const routes = {
    * Review tab — optionally pre-filled with a location (name/address and,
    * when known, coordinates).
    */
-  review: (params?: ReviewLocationParams | EditReviewParams) =>
+  review: (
+    params?: ReviewLocationParams | EditReviewParams | ReviewStartParams
+  ) =>
     (params
       ? ({ pathname: "/review", params } as const)
       : ("/review" as const)) satisfies Href,

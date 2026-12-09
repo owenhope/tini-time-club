@@ -261,6 +261,10 @@ function ReviewComposer() {
   const fridayReminderEnabled =
     profile?.weekly_push_notifications_enabled ?? true;
   const { showPassportStamps } = useContext(PassportToastContext);
+  const libraryRequest =
+    params.start === "library" && typeof params.startToken === "string"
+      ? params.startToken
+      : undefined;
   const rawEditReviewId = params.editReviewId;
   const editReviewId = Array.isArray(rawEditReviewId)
     ? rawEditReviewId[0]
@@ -946,6 +950,7 @@ function ReviewComposer() {
           </View>
         ) : !isReviewing && !isPhotoPreviewing ? (
           <CameraComponent
+            openLibraryRequest={isChangingPhoto ? undefined : libraryRequest}
             title={isChangingPhoto ? "Change Photo" : "Capture"}
             closeAccessibilityLabel={
               isChangingPhoto ? "Keep current review photo" : "Discard review"

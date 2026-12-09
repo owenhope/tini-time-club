@@ -42,10 +42,12 @@ import { makeStyles, useTheme } from "@/theme";
 import { log, warn } from "@/utils/log";
 import { routes } from "@/utils/routes";
 import VenueFeedCard from "@/components/feed/VenueFeedCard";
-import FirstReviewPromptCard from "@/components/feed/FirstReviewPromptCard";
+import FeedPromptCard from "@/components/feed/FeedPromptCard";
 import {
   getFeedVenueCards,
-  markFirstReviewPromptShown,
+  isFeedPromptCard,
+  markFeedPromptShown,
+  type FeedPromptCard as FeedPromptCardData,
   markVenueCardShown,
   type FeedCard,
   type FeedVenueCard,
@@ -204,7 +206,7 @@ function Home() {
       if (refresh) {
         if (source === "club" && !isScreenshotFeed) {
           // Never blocks or fails the feed: no cards is a fine outcome.
-          void getFeedVenueCards().then((cards) => {
+          void getFeedVenueCards({ memberId: profileId }).then((cards) => {
             if (isCurrentRequest()) setVenueCards(cards);
           });
         } else {
@@ -734,9 +736,13 @@ function Home() {
     const key = `${card.kind}:${card.venueId}`;
     if (shownVenueCardsRef.current.has(key)) return;
     shownVenueCardsRef.current.add(key);
-    if (card.kind === "first_review_prompt") {
-      void markFirstReviewPromptShown();
-      void AnalyticService.capture("feed_review_prompt_shown");
+    if (isFeedPromptCard(card)) {
+      void markFeedPromptShown(card.kind);
+      void AnalyticService.capture(
+        card.kind === "first_review_prompt"
+          ? "feed_review_prompt_shown"
+          : "feed_past_drink_prompt_shown"
+      );
       return;
     }
     void markVenueCardShown(card.venueId);
@@ -767,23 +773,37 @@ function Home() {
     [router]
   );
 
-  const handleFirstReviewPromptPress = useCallback(() => {
-    void AnalyticService.capture("feed_review_prompt_opened");
-    navigateToReview();
-  }, [navigateToReview]);
+  const handlePromptPress = useCallback(
+    (card: FeedPromptCardData) => {
+      if (card.kind === "first_review_prompt") {
+        void AnalyticService.capture("feed_review_prompt_opened");
+        navigateToReview();
+        return;
+      }
+      void AnalyticService.capture("feed_past_drink_prompt_opened");
+      if (requireMembership("review"))
+        router.navigate(
+          routes.review({ start: "library", startToken: String(Date.now()) })
+        );
+    },
+    [navigateToReview, requireMembership, router]
+  );
 
   const renderFeedItem = useCallback(
     ({ item }: { item: FeedItem<Review, FeedCard> }) => {
       if (item.type === "review")
         return renderReviewItem({ item: item.review });
       const card = item.card;
-      return card.kind === "first_review_prompt" ? (
-        <FirstReviewPromptCard onPress={handleFirstReviewPromptPress} />
+      return isFeedPromptCard(card) ? (
+        <FeedPromptCard
+          kind={card.kind}
+          onPress={() => handlePromptPress(card)}
+        />
       ) : (
         <VenueFeedCard card={card} onPress={() => handleVenueCardPress(card)} />
       );
     },
-    [renderReviewItem, handleVenueCardPress, handleFirstReviewPromptPress]
+    [renderReviewItem, handleVenueCardPress, handlePromptPress]
   );
 
   const handleViewableItemsChanged = useCallback(

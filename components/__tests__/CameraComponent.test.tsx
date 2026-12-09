@@ -40,7 +40,10 @@ jest.mock("react-native-safe-area-context", () => {
   };
 });
 
-jest.mock("expo-image-picker", () => ({}));
+const mockLaunchLibrary = jest.fn();
+jest.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: (...args: unknown[]) => mockLaunchLibrary(...args),
+}));
 jest.mock("expo-haptics", () => ({
   impactAsync: jest.fn(),
   ImpactFeedbackStyle: { Medium: "medium" },
@@ -129,5 +132,54 @@ describe("CameraComponent", () => {
     act(() => mockFocusEffect?.());
 
     expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the photo library once per request token, and passes the pick on", async () => {
+    const onCapture = jest.fn();
+    mockLaunchLibrary.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file:///past.jpg", width: 1200, height: 1500 }],
+    });
+    await act(async () => {
+      renderer = create(
+        <CameraComponent onCapture={onCapture} openLibraryRequest="a" />
+      );
+    });
+    await act(async () => {
+      renderer!.update(
+        <CameraComponent onCapture={onCapture} openLibraryRequest="a" />
+      );
+    });
+
+    expect(mockLaunchLibrary).toHaveBeenCalledTimes(1);
+    expect(onCapture).toHaveBeenCalledWith({
+      uri: "file:///past.jpg",
+      width: 1200,
+      height: 1500,
+    });
+  });
+
+  it("opens it again for a new request while still mounted", async () => {
+    mockLaunchLibrary.mockClear();
+    mockLaunchLibrary.mockResolvedValue({ canceled: true });
+    await act(async () => {
+      renderer = create(
+        <CameraComponent onCapture={jest.fn()} openLibraryRequest="a" />
+      );
+    });
+    await act(async () => {
+      renderer!.update(
+        <CameraComponent onCapture={jest.fn()} openLibraryRequest="b" />
+      );
+    });
+    expect(mockLaunchLibrary).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not open the library unless asked", async () => {
+    mockLaunchLibrary.mockClear();
+    await act(async () => {
+      renderer = create(<CameraComponent onCapture={jest.fn()} />);
+    });
+    expect(mockLaunchLibrary).not.toHaveBeenCalled();
   });
 });

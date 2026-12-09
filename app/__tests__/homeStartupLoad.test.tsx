@@ -96,13 +96,16 @@ jest.mock("@/components/feed/VenueFeedCard", () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock("@/components/feed/FirstReviewPromptCard", () => ({
+jest.mock("@/components/feed/FeedPromptCard", () => ({
   __esModule: true,
   default: () => null,
 }));
 jest.mock("@/services/feedVenueCardService", () => ({
   getFeedVenueCards: async () => mockVenueCards,
   markVenueCardShown: async () => undefined,
+  markFeedPromptShown: async () => undefined,
+  isFeedPromptCard: (card: { kind: string }) =>
+    card.kind === "first_review_prompt" || card.kind === "past_drink_prompt",
 }));
 jest.mock("@/services/analyticsService", () => ({
   __esModule: true,

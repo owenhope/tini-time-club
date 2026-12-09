@@ -1,5 +1,5 @@
 import { CameraType, CameraView, useCameraPermissions } from "expo-camera";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import {
   AppState,
@@ -33,6 +33,11 @@ interface CameraComponentProps {
   title?: string;
   closeAccessibilityLabel?: string;
   closeIcon?: keyof typeof Ionicons.glyphMap;
+  /**
+   * Open the photo library (posting a Martini already had). Each new token
+   * opens it once, so a screen that stays mounted can be asked again.
+   */
+  openLibraryRequest?: string;
 }
 
 export default function CameraComponent({
@@ -42,6 +47,7 @@ export default function CameraComponent({
   title = "Capture",
   closeAccessibilityLabel = "Discard review",
   closeIcon = "close-outline",
+  openLibraryRequest,
 }: CameraComponentProps) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -63,6 +69,53 @@ export default function CameraComponent({
       }
     }, [permission, requestPermission])
   );
+
+  // Function to pick an image from the user's photo library.
+  const pickImage = async () => {
+    if (pickerOpenRef.current) return;
+
+    pickerOpenRef.current = true;
+
+    try {
+      // The system photo picker (PHPicker on iOS, Photo Picker on Android)
+      // runs out of process and needs no photo-library permission, so there
+      // is no prompt here; the profile photo pickers work the same way.
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        base64: false,
+        quality: 0.9,
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        if (result.assets[0].uri) {
+          onCapture({
+            uri: result.assets[0].uri,
+            width: result.assets[0].width,
+            height: result.assets[0].height,
+          });
+          setCapturedUri(result.assets[0].uri);
+        }
+      }
+    } catch (error) {
+      reportError("Error picking image:", error);
+      Alert.alert("Error", "An error occurred while picking the image.");
+    } finally {
+      pickerOpenRef.current = false;
+    }
+  };
+
+  // Once per request token: cancelling the picker leaves the camera ready.
+  const handledLibraryRequestRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      !openLibraryRequest ||
+      handledLibraryRequestRef.current === openLibraryRequest
+    )
+      return;
+    handledLibraryRequestRef.current = openLibraryRequest;
+    void pickImage();
+    // pickImage is recreated each render; only a new token should open it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openLibraryRequest]);
 
   if (!permission) {
     return null;
@@ -130,39 +183,6 @@ export default function CameraComponent({
   // Toggle between the front and back cameras.
   const toggleFacing = () => {
     setFacing((prev) => (prev === "back" ? "front" : "back"));
-  };
-
-  // Function to pick an image from the user's photo library.
-  const pickImage = async () => {
-    if (pickerOpenRef.current) return;
-
-    pickerOpenRef.current = true;
-
-    try {
-      // The system photo picker (PHPicker on iOS, Photo Picker on Android)
-      // runs out of process and needs no photo-library permission, so there
-      // is no prompt here; the profile photo pickers work the same way.
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        base64: false,
-        quality: 0.9,
-      });
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        if (result.assets[0].uri) {
-          onCapture({
-            uri: result.assets[0].uri,
-            width: result.assets[0].width,
-            height: result.assets[0].height,
-          });
-          setCapturedUri(result.assets[0].uri);
-        }
-      }
-    } catch (error) {
-      reportError("Error picking image:", error);
-      Alert.alert("Error", "An error occurred while picking the image.");
-    } finally {
-      pickerOpenRef.current = false;
-    }
   };
 
   const libraryAction: HeaderAction = {

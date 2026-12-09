@@ -220,6 +220,25 @@ appeared after the 3rd review, then the far-away label above.
   one row (sized down from the page header so the card stays compact), and a pill for the new-review count on news cards. Golden Glass venues show
   the gold glass by the name; the rank pill was removed (owner's call).
 
+## Past-drink card (9 December 2026)
+
+Members who haven't posted in 14 days (including those who never have) get a
+"Had a good one lately? Post a Martini from your camera roll" card, at most
+once a week, in the second card slot. Its chartreuse **Add from photos** button
+opens the review composer with the photo library already open
+(`routes.review({ start: "library", startToken })`; the token lets the
+already-mounted Review tab open the picker again). The "Review the first
+Martini near you" card wins when both are due, and only one prompt shows per
+refresh. Both prompts now share `components/feed/FeedPromptCard.tsx`.
+
+Venue search for an older drink works anywhere: Places autocomplete only biases
+towards the member's location. Events `feed_past_drink_prompt_shown` and
+`feed_past_drink_prompt_opened`; allowlist migration
+`20261209210000_feed_past_drink_prompt_events.sql`.
+
+Follow-up idea: iOS passes the photo's location with the pick ("Location
+Included"), so the composer could suggest the venue where the photo was taken.
+
 ## Phase 2: dropped (9 December 2026)
 
 Martini Hour cards needed someone to check menus by hand. That work grows with

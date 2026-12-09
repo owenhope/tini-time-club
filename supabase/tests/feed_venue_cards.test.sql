@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(21);
+SELECT plan(22);
 
 SELECT ok(
   has_function_privilege('anon', 'public.get_feed_venue_cards_v1(double precision,double precision,bigint[],integer)', 'EXECUTE')
@@ -11,6 +11,12 @@ SELECT lives_ok(
   $$INSERT INTO public.app_analytics_events(id,installation_id,session_id,event_name,platform,journey_id,venue_id,journey_source) VALUES
   (gen_random_uuid(),'95400000-0000-4000-8000-000000000001','95500000-0000-4000-8000-000000000001','feed_venue_card_opened','ios','95600000-0000-4000-8000-000000000001',42,'feed_card')$$,
   'Feed card opens are recorded with feed_card attribution'
+);
+
+SELECT lives_ok(
+  $$INSERT INTO public.app_analytics_events(id,installation_id,session_id,event_name,platform) VALUES
+  (gen_random_uuid(),'95400000-0000-4000-8000-000000000001','95500000-0000-4000-8000-000000000001','feed_past_drink_prompt_opened','ios')$$,
+  'Past-drink prompt opens are recorded'
 );
 
 -- Fixtures sit far from any real venue so live data cannot crowd them out.
