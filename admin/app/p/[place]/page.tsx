@@ -11,14 +11,24 @@ import PublicShareHeader from "@/components/PublicShareHeader";
 import ShareStoreLinks from "@/components/ShareStoreLinks";
 import { ANDROID_PACKAGE } from "@/lib/appStoreLink.mjs";
 import { fetchPublicLocation, nativeLocationUrl } from "@/lib/publicLocation";
-import { formatRating } from "@/lib/format";
+import JsonLd from "@/components/JsonLd";
+import {
+  isVenueIndexable,
+  venueDescription,
+  venueJsonLd,
+  venueTitle,
+  venueUrl,
+  type VenueSeoInput,
+} from "@/lib/venueSeo";
 
 export const dynamic = "force-dynamic";
 
-const PUBLIC_ORIGIN = "https://tinitimeclub.com";
-
-const reviewLabel = (count: number) =>
-  `${count} ${count === 1 ? "review" : "reviews"}`;
+const seoInput = (
+  location: Awaited<ReturnType<typeof fetchPublicLocation>>
+): VenueSeoInput => ({
+  ...location,
+  visibleReviewCount: location.reviews.length,
+});
 
 export async function generateMetadata({
   params,
@@ -27,18 +37,20 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { place: locationId } = await params;
   const location = await fetchPublicLocation(locationId);
-  const canonicalUrl = `${PUBLIC_ORIGIN}/p/${encodeURIComponent(location.id)}`;
-  const title = `${location.name} on Tini Time Club`;
-  const description =
-    location.rating != null && location.total_ratings > 0
-      ? `${formatRating(location.rating)} overall from ${reviewLabel(location.total_ratings)}.`
-      : `See ${location.name} on Tini Time Club.`;
+  const venue = seoInput(location);
+  const canonicalUrl = venueUrl(location.id);
+  const title = venueTitle(venue);
+  const description = venueDescription(venue);
   const image = siteShareImage.url;
 
   return {
     title,
     description,
     alternates: { canonical: canonicalUrl },
+    // Venues without a visible review stay shareable but out of search.
+    robots: isVenueIndexable(venue)
+      ? undefined
+      : { index: false, follow: true },
     openGraph: {
       title,
       description,
@@ -90,6 +102,7 @@ export default async function PublicLocationPage({
 
   return (
     <main className="min-h-screen bg-[#FAF9F6] text-[#1C3A2E]">
+      <JsonLd data={venueJsonLd(seoInput(location))} />
       <VenueRecipientTracking venueId={location.id} campaign={campaign}>
         <div className="mx-auto flex min-h-screen w-full max-w-[430px] flex-col sm:px-4 sm:py-5">
           <PublicShareHeader appUrl={appUrl} actionLabel="Open in app" />

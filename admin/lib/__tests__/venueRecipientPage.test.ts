@@ -2,7 +2,21 @@ import { renderToStaticMarkup } from "react-dom/server";
 import PublicLocationPage from "../../app/p/[place]/page";
 
 jest.mock("@/lib/publicLocation", () => ({
-  fetchPublicLocation: jest.fn(async () => ({ id: "42", name: "Test venue" })),
+  fetchPublicLocation: jest.fn(async () => ({
+    id: "42",
+    name: "Test venue",
+    address: null,
+    lat: null,
+    lon: null,
+    rating: null,
+    taste_avg: null,
+    presentation_avg: null,
+    total_ratings: 0,
+    is_golden_glass: false,
+    is_location_verified: false,
+    reviews: [],
+    regulars: [],
+  })),
   nativeLocationUrl: (id: string) =>
     `tini-time-club:///places/${id}?source=shared_venue`,
 }));
