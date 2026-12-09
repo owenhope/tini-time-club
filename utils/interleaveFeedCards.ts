@@ -1,10 +1,10 @@
 /**
- * Places venue cards between feed reviews: the first after the 3rd review,
- * then one after every 6 more. Positions depend only on review indexes, so
+ * Places venue cards between feed reviews: the first after the 2nd review,
+ * then one after every 3 more. Positions depend only on review indexes, so
  * appending a page never moves cards the reader has already scrolled past.
  */
-export const FIRST_CARD_AFTER = 3;
-export const CARD_SPACING = 6;
+export const FIRST_CARD_AFTER = 2;
+export const CARD_SPACING = 3;
 export const EMPTY_FEED_CARD_LIMIT = 3;
 
 export type FeedItem<R, C> =

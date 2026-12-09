@@ -9,6 +9,14 @@ import { warn } from "@/utils/log";
  */
 export type FeedVenueCardKind = "top_near_you" | "saved_place_news";
 
+/** How the server chose the area for top cards; drives honest labels. */
+export interface FeedCardArea {
+  /** device: a coarse position the app already had; home_city; default (Vancouver). */
+  basis: "device" | "home_city" | "default";
+  /** The venues are beyond 25 km of that center. */
+  widened: boolean;
+}
+
 export interface FeedVenueCard {
   kind: FeedVenueCardKind;
   venueId: string;
@@ -23,11 +31,28 @@ export interface FeedVenueCard {
   };
   /** saved_place_news only: approved reviews since the member saved it. */
   newReviewCount: number;
+  /** top_near_you only. */
+  area: FeedCardArea | null;
+}
+
+/** Shown when the member's own area has no reviewed venues at all. */
+export interface FirstReviewPromptCard {
+  kind: "first_review_prompt";
+  venueId: "first-review";
+}
+
+export type FeedCard = FeedVenueCard | FirstReviewPromptCard;
+
+export interface FeedCardContext {
+  basis: FeedCardArea["basis"];
+  widened: boolean;
+  nearbyEmpty: boolean;
 }
 
 const SHOWN_KEY = "feed-venue-cards:shown:v1";
+const PROMPT_SHOWN_KEY = "feed-venue-cards:first-review-prompt:v1";
 export const CARD_REPEAT_MS = 7 * 24 * 60 * 60 * 1000;
-export const CARDS_PER_REFRESH = 5;
+export const CARDS_PER_REFRESH = 10;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -39,7 +64,24 @@ const idOf = (value: unknown): string | null =>
 const numberOrNull = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
-export const decodeFeedVenueCard = (value: unknown): FeedVenueCard | null => {
+export const decodeFeedCardContext = (
+  value: unknown
+): FeedCardContext | null => {
+  if (!isRecord(value)) return null;
+  const { basis } = value;
+  if (basis !== "device" && basis !== "home_city" && basis !== "default")
+    return null;
+  return {
+    basis,
+    widened: value.widened === true,
+    nearbyEmpty: value.nearbyEmpty === true,
+  };
+};
+
+export const decodeFeedVenueCard = (
+  value: unknown,
+  context: FeedCardContext | null = null
+): FeedVenueCard | null => {
   if (!isRecord(value) || !isRecord(value.venue)) return null;
   const kind = value.kind;
   if (kind !== "top_near_you" && kind !== "saved_place_news") return null;
@@ -62,6 +104,13 @@ export const decodeFeedVenueCard = (value: unknown): FeedVenueCard | null => {
       goldenGlassRank: numberOrNull(venue.goldenGlassRank),
     },
     newReviewCount,
+    area:
+      kind === "top_near_you" && context
+        ? {
+            basis: context.basis,
+            widened: context.widened,
+          }
+        : null,
   };
 };
 
@@ -96,6 +145,24 @@ export const markVenueCardShown = async (venueId: string, now = Date.now()) => {
   }
 };
 
+/** The first-review prompt appears at most once a week. */
+export const firstReviewPromptDue = async (now = Date.now()) => {
+  try {
+    const last = Number(await AsyncStorage.getItem(PROMPT_SHOWN_KEY));
+    return !Number.isFinite(last) || last <= 0 || now - last >= CARD_REPEAT_MS;
+  } catch {
+    return false;
+  }
+};
+
+export const markFirstReviewPromptShown = async (now = Date.now()) => {
+  try {
+    await AsyncStorage.setItem(PROMPT_SHOWN_KEY, String(now));
+  } catch (error) {
+    warn("[FeedVenueCards] Unable to remember the first-review prompt:", error);
+  }
+};
+
 /**
  * Coarse device position, only when location permission was already granted.
  * Never prompts. Rounded to ~1 km before it leaves the device.
@@ -120,7 +187,7 @@ const coarsePosition = async (): Promise<{
   }
 };
 
-export async function getFeedVenueCards(): Promise<FeedVenueCard[]> {
+export async function getFeedVenueCards(): Promise<FeedCard[]> {
   try {
     const [position, exclude] = await Promise.all([
       coarsePosition(),
@@ -133,9 +200,16 @@ export async function getFeedVenueCards(): Promise<FeedVenueCard[]> {
       p_limit: CARDS_PER_REFRESH,
     });
     if (error) throw error;
-    return (Array.isArray(data) ? data : [])
-      .map(decodeFeedVenueCard)
+    const payload = isRecord(data) ? data : {};
+    const context = decodeFeedCardContext(payload.context);
+    const venueCards = (Array.isArray(payload.cards) ? payload.cards : [])
+      .map((card) => decodeFeedVenueCard(card, context))
       .filter((card): card is FeedVenueCard => card !== null);
+    const prompt: FirstReviewPromptCard[] =
+      context?.nearbyEmpty && (await firstReviewPromptDue())
+        ? [{ kind: "first_review_prompt", venueId: "first-review" }]
+        : [];
+    return [...prompt, ...venueCards];
   } catch (error) {
     warn("[FeedVenueCards] Unable to load venue cards:", error);
     return [];

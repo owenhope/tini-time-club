@@ -17,7 +17,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   CARD_REPEAT_MS,
   decodeFeedVenueCard,
+  firstReviewPromptDue,
   getFeedVenueCards,
+  markFirstReviewPromptShown,
   markVenueCardShown,
   recentlyShownVenueIds,
 } from "@/services/feedVenueCardService";
@@ -47,6 +49,7 @@ describe("decodeFeedVenueCard", () => {
       venueId: "50",
       venue: { ...venue, id: "50" },
       newReviewCount: 0,
+      area: null,
     });
   });
 
@@ -70,7 +73,10 @@ describe("getFeedVenueCards", () => {
   it("sends no position without granted permission and skips recent cards", async () => {
     await markVenueCardShown("7");
     mockRpc.mockResolvedValue({
-      data: [{ kind: "top_near_you", venueId: 50, venue }, { bad: true }],
+      data: {
+        cards: [{ kind: "top_near_you", venueId: 50, venue }, { bad: true }],
+        context: { basis: "default", widened: false, nearbyEmpty: false },
+      },
       error: null,
     });
     const cards = await getFeedVenueCards();
@@ -79,7 +85,7 @@ describe("getFeedVenueCards", () => {
       p_lat: null,
       p_lon: null,
       p_exclude_venue_ids: [7],
-      p_limit: 5,
+      p_limit: 10,
     });
     expect(cards.map((card) => card.venueId)).toEqual(["50"]);
   });
@@ -89,12 +95,47 @@ describe("getFeedVenueCards", () => {
     mockLastKnown.mockResolvedValue({
       coords: { latitude: 49.283456, longitude: -123.119876 },
     });
-    mockRpc.mockResolvedValue({ data: [], error: null });
+    mockRpc.mockResolvedValue({
+      data: { cards: [], context: null },
+      error: null,
+    });
     await getFeedVenueCards();
     expect(mockRpc.mock.calls[0][1]).toMatchObject({
       p_lat: 49.28,
       p_lon: -123.12,
     });
+  });
+
+  it("attaches how the area was chosen to top cards", async () => {
+    mockRpc.mockResolvedValue({
+      data: {
+        cards: [{ kind: "top_near_you", venueId: 50, venue, distanceKm: 1180 }],
+        context: { basis: "device", widened: true, nearbyEmpty: false },
+      },
+      error: null,
+    });
+    const [card] = await getFeedVenueCards();
+    expect(card).toMatchObject({
+      area: { basis: "device", widened: true },
+    });
+  });
+
+  it("leads with the first-review prompt in an empty area, once a week", async () => {
+    mockRpc.mockResolvedValue({
+      data: {
+        cards: [{ kind: "top_near_you", venueId: 50, venue, distanceKm: 1180 }],
+        context: { basis: "device", widened: true, nearbyEmpty: true },
+      },
+      error: null,
+    });
+    const first = await getFeedVenueCards();
+    expect(first.map((card) => card.kind)).toEqual([
+      "first_review_prompt",
+      "top_near_you",
+    ]);
+    await markFirstReviewPromptShown();
+    const second = await getFeedVenueCards();
+    expect(second.map((card) => card.kind)).toEqual(["top_near_you"]);
   });
 
   it("returns no cards instead of failing", async () => {
@@ -109,4 +150,10 @@ it("forgets shown cards after a week", async () => {
     "9",
   ]);
   expect(await recentlyShownVenueIds(1_000 + CARD_REPEAT_MS)).toEqual([]);
+});
+
+it("makes the prompt due again after a week", async () => {
+  await markFirstReviewPromptShown(1_000);
+  expect(await firstReviewPromptDue(1_000 + CARD_REPEAT_MS - 1)).toBe(false);
+  expect(await firstReviewPromptDue(1_000 + CARD_REPEAT_MS)).toBe(true);
 });

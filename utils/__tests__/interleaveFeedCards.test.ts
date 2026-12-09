@@ -11,9 +11,9 @@ const shape = (items: ReturnType<typeof interleaveFeedCards>) =>
   items.map((item) => (item.type === "review" ? "R" : "V")).join("");
 
 describe("interleaveFeedCards", () => {
-  it("puts the first card after the third review, then every six", () => {
-    expect(shape(interleaveFeedCards(reviews(16), cards(5), true))).toBe(
-      "RRRVRRRRRRVRRRRRRVR"
+  it("puts the first card after the second review, then every three", () => {
+    expect(shape(interleaveFeedCards(reviews(11), cards(5), true))).toBe(
+      "RRVRRRVRRRVRRRV"
     );
   });
 
@@ -42,13 +42,13 @@ describe("interleaveFeedCards", () => {
   });
 
   it("gives a short, complete feed one card at its end", () => {
-    expect(shape(interleaveFeedCards(reviews(2), cards(2), false))).toBe("RRV");
-    expect(shape(interleaveFeedCards(reviews(2), cards(2), true))).toBe("RR");
+    expect(shape(interleaveFeedCards(reviews(1), cards(2), false))).toBe("RV");
+    expect(shape(interleaveFeedCards(reviews(1), cards(2), true))).toBe("R");
   });
 
   it("uses stable, distinct keys", () => {
     const items = interleaveFeedCards(reviews(10), cards(2), true);
     expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
-    expect(items[3].key).toBe("venue-card:top_near_you:1");
+    expect(items[2].key).toBe("venue-card:top_near_you:1");
   });
 });

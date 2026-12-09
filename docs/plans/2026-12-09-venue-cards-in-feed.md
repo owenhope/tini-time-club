@@ -20,13 +20,13 @@ open, need nobody to post, and lead to venue pages and saves.
 
 ### Card types, in build order
 
-| Phase | Card                    | Example                                   | Data source                                                                                       |
-| ----- | ----------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 1     | **Top near you**        | "Prophecy · #1 Golden Glass in Vancouver" | `golden_glass_snapshot` for the viewer's region, minus venues they reviewed or saved              |
-| 1     | **News at your places** | "2 new reviews at Bevel"                  | `location_favorites` plus public reviews newer than the viewer's last card view                   |
-| 2     | **Martini Hour now**    | "Dovetail · $13 Martinis until 6pm"       | New `venue_martini_hours` table, seeded from `origin/dot/vancouver-martini-hours`                 |
-| 3     | **Golden Glass movers** | "Prophecy is the new #1 in Vancouver"     | New rank-history table; `refresh_golden_glass_v1` currently replaces the snapshot with no history |
-| 3     | **New in your city**    | "The Moon just joined the map"            | `locations.inserted_at` within the region                                                         |
+| Phase | Card                     | Example                                    | Data source                                                                                       |
+| ----- | ------------------------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| 1     | **Top near you**         | "Prophecy · #1 Golden Glass in Vancouver"  | `golden_glass_snapshot` for the viewer's region, minus venues they reviewed or saved              |
+| 1     | **News at your places**  | "2 new reviews at Bevel"                   | `location_favorites` plus public reviews newer than the viewer's last card view                   |
+| ~~2~~ | ~~**Martini Hour now**~~ | Dropped 9 Dec 2026, see "Phase 2: dropped" | —                                                                                                 |
+| 3     | **Golden Glass movers**  | "Prophecy is the new #1 in Vancouver"      | New rank-history table; `refresh_golden_glass_v1` currently replaces the snapshot with no history |
+| 3     | **Popular this week**    | "Bevel · saved by 4 members this week"     | Favorites saved and reviews posted in the last 14 days within 25 km                               |
 
 Phase 1 uses only data that already exists, so it tests the idea before
 building new data for Phases 2 and 3.
@@ -136,13 +136,9 @@ installation_id hash) for a cleaner comparison.
 1. **Top near you and News at your places.** Migration, RPC, service,
    interleave, card, events. About 3–4 days including tests and simulator
    checks.
-2. **Martini Hour now.** A `venue_martini_hours` table (days, start/end in
-   venue-local time, price text, menu URL, `verified_at`), admin editing,
-   seeding from the branch data, and hiding entries not verified in 90 days.
-   About 2–3 days. Merge `origin/dot/vancouver-martini-hours` first so the
-   website and app share the same data.
-3. **Movers and New in your city.** Rank-history capture in
-   `refresh_golden_glass_v1` plus the two card kinds. About 2 days.
+2. **Martini Hour now: dropped.** See "Phase 2: dropped" below.
+3. **Golden Glass movers and Popular this week.** See "Phase 3 in detail"
+   below. About 2 days.
 
 Review the Phase 1 numbers after 4 weeks before starting Phase 3.
 
@@ -183,3 +179,130 @@ Files: `supabase/migrations/20261209120000_feed_venue_cards.sql`,
 `components/feed/VenueFeedCard.tsx`, `app/(tabs)/(home)/home.tsx`, and the
 `feed_card` journey source in `supabase/functions/_shared/venueJourney.ts`
 and `app-events`.
+
+## Areas with no venues nearby (built 9 December 2026)
+
+Follow-up migration `20261209190000_feed_venue_cards_fallback.sql`. The RPC now
+returns `{cards, context}`, where context gives the basis (device, home_city
+or default), whether the search widened, and whether the area is empty.
+
+- **Honest labels.** "TOP NEAR YOU" only for a local search from the member's
+  own position. Otherwise the card names the venue's city ("TOP IN NORTH
+  VANCOUVER"), with no distance shown (owner's call). Without a city it reads
+  "TOP RATED". The RPC still returns `distanceKm`; the app ignores it. This fixes Vancouver
+  venues being labelled "near you" for members elsewhere without location.
+- **Wider search.** Search within 25 km; if nothing qualifies, within 100 km;
+  if still nothing, around the nearest qualifying venue anywhere.
+- **"Be the first" card.** When the member's own position has no venue with
+  an approved review within 100 km, a "Review the first Martini near you"
+  card leads the cards, at most once a week. It opens the review composer
+  through the existing sign-up gate. Events: `feed_review_prompt_shown` and
+  `feed_review_prompt_opened`.
+
+Checked on dev with the simulator's location moved to Calgary: the prompt
+appeared after the 3rd review, then the far-away label above.
+
+## Frequency, rotation and design (9 December 2026)
+
+- **More often.** The first card comes after the 2nd review, then one every 3
+  reviews (was 3rd, then every 6), with up to 10 cards per refresh (was 5).
+  Still never two in a row and never at the very top.
+- **Rotation instead of exclusion.** Migration
+  `20261209200000_feed_venue_cards_rotation.sql`: venues the app showed in the
+  last week now go to the back of the top list instead of being excluded.
+  Production has only 23 venues with 2+ reviews within 25 km of Vancouver, so
+  excluding them at the new frequency would empty the cards within a session
+  or two, then widen the search to other cities. Saved-place news still skips
+  venues shown in the last week.
+- **Design.** Venue cards are drawn as a small copy of the venue page header:
+  `headerBrand` purple, the name in title type with the Golden Glass mark,
+  the city in mono, and OVERALL with the score, olive pips and review count on
+  one row (sized down from the page header so the card stays compact), and a pill for the new-review count on news cards. Golden Glass venues show
+  the gold glass by the name; the rank pill was removed (owner's call).
+
+## Phase 2: dropped (9 December 2026)
+
+Martini Hour cards needed someone to check menus by hand. That work grows with
+every venue and city rather than with usage, and stale prices would mislead
+members. The owner dropped it. If deals return, the data must come from venues
+(claimed venues editing their own deals) or from members (an optional price
+field on reviews), never from manual upkeep. The verified Vancouver list stays
+on branch `origin/dot/vancouver-martini-hours` for the website guide only.
+
+## Phase 3 in detail
+
+Both card types are built only from data the app already produces, so they
+need no upkeep and work in any city with activity.
+
+### What the data supports (production, 9 December 2026)
+
+- Golden Glass rankings exist for Vancouver (10 venues) and Whistler (3). A pg_cron job refreshes them weekly
+  (Mondays 08:15 UTC), and
+  `refresh_golden_glass_v1` deletes and rebuilds `golden_glass_snapshot` with
+  no history.
+- 19 venues were added in the last 30 days, 4 of them within 25 km of
+  Vancouver. Every venue is created by a member's first review of it, so a
+  "new venue" card would repeat a review already in the feed. That is why
+  "New in your city" is replaced by **Popular this week**.
+
+### Card: Golden Glass movers
+
+"Prophecy is the new #1 in Vancouver" / "Night Jar joined the Golden Glass at
+#8".
+
+- **History:** a new table `golden_glass_rank_history (region_id, location_id,
+rank, refreshed_at)`, filled by `refresh_golden_glass_v1` before it
+  rebuilds the snapshot. Only service-role access, like the snapshot. Keep
+  26 weeks.
+- **What counts as a move,** comparing the latest refresh with the one before:
+  a new #1; a venue entering the list; or a rise of 2 or more places into the
+  top 5. Drops never become cards.
+- **Eligibility:** venues in the viewer's region (the same center as Phase 1),
+  the move in the last 7 days, and not excluded by the 7-day shown list.
+  Members who reviewed or saved the venue still see it, because a move is news
+  even about a known place.
+- **Expected volume:** low. One refresh a week across 13 ranked venues gives
+  perhaps 0–3 moves a week, and only Vancouver and Whistler viewers see them.
+  That's fine, because cards are a bonus and fall back to "Top near you".
+- **Card text:** an eyebrow "GOLDEN GLASS", the venue, and "New #1 in
+  Vancouver" / "Up 3 to #2" / "New to the Golden Glass at #8".
+
+### Card: Popular this week
+
+"Bevel · saved by 4 members and reviewed twice this week".
+
+- **Signal:** distinct members who saved the venue (`location_favorites
+.saved_at`) or posted an approved review there in the last 14 days, within
+  25 km of the viewer's center.
+- **Threshold:** at least 3 distinct members, so one enthusiastic reviewer
+  can't make a venue "popular". Counts only, never names, so no member's
+  activity is exposed.
+- **Eligibility:** excludes venues the viewer reviewed or saved, as Phase 1
+  does, and anything already chosen as another card.
+- **Volume:** depends on activity. In quiet cities it simply shows nothing.
+
+### Order and mix
+
+Per refresh, still at most 5 cards: saved-place news (up to 2), then movers
+(up to 1), then popular this week (up to 1), then top near you to fill. A
+venue appears once per refresh, under its highest-priority kind.
+
+### Build and checks
+
+- One migration: the history table, the change to `refresh_golden_glass_v1`
+  (also seeding history from the current snapshot so the first comparison
+  works a week later), and `get_feed_venue_cards_v1` gaining the two kinds.
+  Recreating the function resets privileges, so grants must be reissued.
+- App: two more variants in `VenueFeedCard` and their decoder cases. The
+  existing shown/opened events stay as they are. They record the venue but not
+  the card kind; reporting by kind would need a validated kind field added to
+  the analytics allowlist.
+- pgTAP: move detection (new #1, entry, +2 into top 5, drops ignored), the
+  popularity threshold and 14-day window, exclusions, and grants.
+- Ship as Phase 1 did: database first, then an over-the-air update.
+
+### When to build it
+
+After 4 weeks of Phase 1 data. If members open fewer than about 1 in 20 shown
+cards, more card kinds won't help, and the next step is the card's design or
+placement instead.

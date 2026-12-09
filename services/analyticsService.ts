@@ -30,6 +30,8 @@ export type AnalyticEventType =
   | "golden_glass_venue_selected"
   | "feed_venue_card_shown"
   | "feed_venue_card_opened"
+  | "feed_review_prompt_shown"
+  | "feed_review_prompt_opened"
   | "venue_viewed"
   | "venue_save_requested"
   | "venue_save_resumed"

@@ -91,6 +91,15 @@ jest.mock("@/services/reviewFeedService", () => ({
   }),
 }));
 
+// Feed composition is tested here; the cards have their own rendering.
+jest.mock("@/components/feed/VenueFeedCard", () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock("@/components/feed/FirstReviewPromptCard", () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock("@/services/feedVenueCardService", () => ({
   getFeedVenueCards: async () => mockVenueCards,
   markVenueCardShown: async () => undefined,
@@ -464,7 +473,7 @@ describe("Feed startup loading", () => {
     expect(ids[119]).toBe("review-119");
   });
 
-  it("mixes a venue card into the Club feed after the third review", async () => {
+  it("mixes a venue card into the Club feed after the second review", async () => {
     mockVenueCards = [
       {
         kind: "top_near_you",
@@ -498,11 +507,25 @@ describe("Feed startup loading", () => {
     expect(keys).toEqual([
       "review:review-0",
       "review:review-1",
-      "review:review-2",
       "venue-card:top_near_you:50",
+      "review:review-2",
       "review:review-3",
       "review:review-4",
     ]);
+  });
+
+  it("shows the first-review prompt when cards report an empty area", async () => {
+    mockVenueCards = [{ kind: "first_review_prompt", venueId: "first-review" }];
+    mockGetReviews.mockResolvedValueOnce([]);
+
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+
+    const keys = renderer!.root
+      .findByType(FlatList)
+      .props.data.map((item: { key: string }) => item.key);
+    expect(keys).toEqual(["venue-card:first_review_prompt:first-review"]);
   });
 
   it("keeps the newest reviews when a refresh exceeds the cache limit", async () => {

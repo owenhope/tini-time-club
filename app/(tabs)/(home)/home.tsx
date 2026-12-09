@@ -42,9 +42,12 @@ import { makeStyles, useTheme } from "@/theme";
 import { log, warn } from "@/utils/log";
 import { routes } from "@/utils/routes";
 import VenueFeedCard from "@/components/feed/VenueFeedCard";
+import FirstReviewPromptCard from "@/components/feed/FirstReviewPromptCard";
 import {
   getFeedVenueCards,
+  markFirstReviewPromptShown,
   markVenueCardShown,
+  type FeedCard,
   type FeedVenueCard,
 } from "@/services/feedVenueCardService";
 import AnalyticService from "@/services/analyticsService";
@@ -136,7 +139,7 @@ function Home() {
   const [lastRefreshTime, setLastRefreshTime] = useState<number>(0);
   const [feedSource, setFeedSource] = useState<FeedSource>("club");
   // Venue cards ride along with the Club feed only, fetched once per refresh.
-  const [venueCards, setVenueCards] = useState<FeedVenueCard[]>([]);
+  const [venueCards, setVenueCards] = useState<FeedCard[]>([]);
   const shownVenueCardsRef = useRef<Set<string>>(new Set());
   // A different line every day of the week — the block is the first thing the
   // club says to you, and saying the same thing seven days running is how a
@@ -727,10 +730,15 @@ function Home() {
     [reviews, venueCards, feedSource, hasMore]
   );
 
-  const handleVenueCardShown = useCallback((card: FeedVenueCard) => {
+  const handleVenueCardShown = useCallback((card: FeedCard) => {
     const key = `${card.kind}:${card.venueId}`;
     if (shownVenueCardsRef.current.has(key)) return;
     shownVenueCardsRef.current.add(key);
+    if (card.kind === "first_review_prompt") {
+      void markFirstReviewPromptShown();
+      void AnalyticService.capture("feed_review_prompt_shown");
+      return;
+    }
     void markVenueCardShown(card.venueId);
     void AnalyticService.capture("feed_venue_card_shown", {
       journeyId: uuidv4(),
@@ -759,24 +767,30 @@ function Home() {
     [router]
   );
 
+  const handleFirstReviewPromptPress = useCallback(() => {
+    void AnalyticService.capture("feed_review_prompt_opened");
+    navigateToReview();
+  }, [navigateToReview]);
+
   const renderFeedItem = useCallback(
-    ({ item }: { item: FeedItem<Review, FeedVenueCard> }) =>
-      item.type === "review" ? (
-        renderReviewItem({ item: item.review })
+    ({ item }: { item: FeedItem<Review, FeedCard> }) => {
+      if (item.type === "review")
+        return renderReviewItem({ item: item.review });
+      const card = item.card;
+      return card.kind === "first_review_prompt" ? (
+        <FirstReviewPromptCard onPress={handleFirstReviewPromptPress} />
       ) : (
-        <VenueFeedCard
-          card={item.card}
-          onPress={() => handleVenueCardPress(item.card)}
-        />
-      ),
-    [renderReviewItem, handleVenueCardPress]
+        <VenueFeedCard card={card} onPress={() => handleVenueCardPress(card)} />
+      );
+    },
+    [renderReviewItem, handleVenueCardPress, handleFirstReviewPromptPress]
   );
 
   const handleViewableItemsChanged = useCallback(
     ({
       viewableItems,
     }: {
-      viewableItems: { item: FeedItem<Review, FeedVenueCard> }[];
+      viewableItems: { item: FeedItem<Review, FeedCard> }[];
     }) => {
       for (const { item } of viewableItems) {
         if (item.type === "venue") handleVenueCardShown(item.card);
