@@ -2,7 +2,8 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { makeStyles, useTheme } from "@/theme";
 
-export type FeedPromptKind = "first_review_prompt" | "past_drink_prompt";
+export type FeedPromptKind =
+  "first_review_prompt" | "past_drink_prompt" | "invite_prompt";
 
 const COPY: Record<
   FeedPromptKind,
@@ -25,19 +26,37 @@ const COPY: Record<
     action: "Write a review",
     hint: "Opens the review composer",
   },
-  // A member who hasn't posted lately very likely has photos of Martinis
-  // they've already had; posting one is the easiest review to write.
+  // Drawn as a compact chartreuse card (see below): headline and one line.
   past_drink_prompt: {
     icon: "images-outline",
-    eyebrow: "HAD A GOOD ONE LATELY?",
-    title: "Post a Martini from your camera roll",
-    body: "Add one you've already had. It counts toward your Passport and helps the club find good spots.",
-    action: "Add from photos",
+    eyebrow: "",
+    title: "Had a great Martini lately?",
+    body: "You can post a Tini Time Review from the past",
+    action: "",
     hint: "Opens your photo library to start a review",
+  },
+  // Same compact card, for members who are posting: bring a friend along.
+  invite_prompt: {
+    icon: "person-add-outline",
+    eyebrow: "",
+    title: "Know someone who loves a Martini?",
+    body: "Invite a friend to Tini Time Club",
+    action: "",
+    hint: "Opens the share sheet with your invite link",
   },
 };
 
-/** A call to action between feed reviews, styled like the venue cards' quiet sibling. */
+/**
+ * Chartreuse text for the member prompts. The theme only allows chartreuse
+ * as text on dark grounds (it fails contrast on light ones), so light mode
+ * uses the accent instead.
+ */
+const promptInk = (t: {
+  isDark: boolean;
+  colors: { highlight: string; accent: string };
+}) => (t.isDark ? t.colors.highlight : t.colors.accent);
+
+/** A call to action between feed reviews: the venue cards' quieter sibling. */
 export default function FeedPromptCard({
   kind,
   onPress,
@@ -46,8 +65,36 @@ export default function FeedPromptCard({
   onPress: () => void;
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const copy = COPY[kind];
+
+  // The occasional member prompts (post a past Martini, invite a friend) are
+  // a compact chartreuse card: a headline and one line, the whole card
+  // tappable.
+  if (kind === "past_drink_prompt" || kind === "invite_prompt") {
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.compactCard, pressed && styles.pressed]}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${copy.title} ${copy.body}`}
+        accessibilityHint={copy.hint}
+      >
+        <View style={styles.compactText}>
+          <Text style={styles.compactTitle}>{copy.title}</Text>
+          <Text style={styles.compactBody}>{copy.body}</Text>
+        </View>
+        <Ionicons
+          name="chevron-forward"
+          size={18}
+          color={promptInk(theme)}
+          pointerEvents="none"
+        />
+      </Pressable>
+    );
+  }
+
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
@@ -82,6 +129,23 @@ const useStyles = makeStyles((t) => ({
     backgroundColor: t.colors.surfaceSunken,
   },
   pressed: { opacity: 0.75 },
+  // A quiet surface card; the chartreuse headline carries the call to action.
+  compactCard: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: t.spacing.md,
+    marginHorizontal: t.spacing.gutter,
+    marginBottom: t.spacing.lg,
+    paddingHorizontal: t.spacing.lg,
+    paddingVertical: t.spacing.md,
+    borderRadius: t.radius.card,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+    backgroundColor: t.colors.surface,
+  },
+  compactText: { flex: 1, gap: 2 },
+  compactTitle: { ...t.typography.heading, color: promptInk(t) },
+  compactBody: { ...t.typography.caption, color: t.colors.textSecondary },
   eyebrowRow: {
     flexDirection: "row" as const,
     alignItems: "center" as const,

@@ -25,6 +25,7 @@ let mockAuthenticated = true;
 let mockPageHasMore = false;
 let mockReviewUpdateCallback: (() => void) | null = null;
 let mockVenueCards: unknown[] = [];
+let mockVenueCardsLoader: (() => Promise<unknown[]>) | null = null;
 type FeedListItem = { type: string; review?: { id: string } };
 const isReviewItem = (item: FeedListItem) => item.type === "review";
 const reviewIdOf = (item: FeedListItem) => item.review!.id;
@@ -101,11 +102,16 @@ jest.mock("@/components/feed/FeedPromptCard", () => ({
   default: () => null,
 }));
 jest.mock("@/services/feedVenueCardService", () => ({
-  getFeedVenueCards: async () => mockVenueCards,
+  getFeedVenueCards: () =>
+    mockVenueCardsLoader
+      ? mockVenueCardsLoader()
+      : Promise.resolve(mockVenueCards),
   markVenueCardShown: async () => undefined,
   markFeedPromptShown: async () => undefined,
   isFeedPromptCard: (card: { kind: string }) =>
-    card.kind === "first_review_prompt" || card.kind === "past_drink_prompt",
+    card.kind === "first_review_prompt" ||
+    card.kind === "past_drink_prompt" ||
+    card.kind === "invite_prompt",
 }));
 jest.mock("@/services/analyticsService", () => ({
   __esModule: true,
@@ -214,6 +220,7 @@ describe("Feed startup loading", () => {
   beforeEach(() => {
     mockPageHasMore = false;
     mockVenueCards = [];
+    mockVenueCardsLoader = null;
     mockGetReviews.mockReset();
     mockGetReviews.mockImplementation(() => new Promise(() => undefined));
     mockOpenMembership.mockClear();
@@ -515,6 +522,59 @@ describe("Feed startup loading", () => {
       "review:review-3",
       "review:review-4",
     ]);
+  });
+
+  it("keeps venue cards that arrive after the next page started loading", async () => {
+    mockPageHasMore = true;
+    let resolveCards: (cards: unknown[]) => void = () => {};
+    mockVenueCardsLoader = () =>
+      new Promise((resolve) => {
+        resolveCards = resolve;
+      });
+    const page = (n: number) =>
+      Array.from({ length: 20 }, (_, index) => ({
+        id: `review-${n * 20 + index}`,
+        user_id: "club-member",
+      }));
+    mockGetReviews
+      .mockResolvedValueOnce(page(0))
+      .mockResolvedValueOnce(page(1));
+
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    let now = Date.now() + 60_000;
+    const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
+    await act(async () => {
+      renderer!.root.findByType(FlatList).props.onEndReached();
+    });
+    await act(async () => {
+      resolveCards([
+        {
+          kind: "top_near_you",
+          venueId: "50",
+          venue: {
+            id: "50",
+            name: "Prophecy",
+            address: null,
+            rating: 4.8,
+            totalRatings: 3,
+            isGoldenGlass: true,
+            goldenGlassRank: 1,
+          },
+          newReviewCount: 0,
+          area: null,
+        },
+      ]);
+    });
+    clock.mockRestore();
+    now = 0;
+
+    const keys = renderer!.root
+      .findByType(FlatList)
+      .props.data.map((item: { key: string }) => item.key);
+    expect(mockGetReviews).toHaveBeenCalledTimes(2);
+    expect(keys).toContain("venue-card:top_near_you:50");
   });
 
   it("shows the first-review prompt when cards report an empty area", async () => {

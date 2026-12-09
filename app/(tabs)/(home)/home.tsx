@@ -43,6 +43,7 @@ import { log, warn } from "@/utils/log";
 import { routes } from "@/utils/routes";
 import VenueFeedCard from "@/components/feed/VenueFeedCard";
 import FeedPromptCard from "@/components/feed/FeedPromptCard";
+import { shareInviteViaSheet } from "@/utils/inviteShare";
 import {
   getFeedVenueCards,
   isFeedPromptCard,
@@ -87,6 +88,20 @@ type FeedSource = "club" | "people";
 // items ahead of the viewport, and a pre-rendered card must not be logged or
 // kept out of the feed for a week.
 const VENUE_CARD_VIEWABILITY = { itemVisiblePercentThreshold: 50 };
+const PROMPT_EVENTS = {
+  first_review_prompt: {
+    shown: "feed_review_prompt_shown",
+    opened: "feed_review_prompt_opened",
+  },
+  past_drink_prompt: {
+    shown: "feed_past_drink_prompt_shown",
+    opened: "feed_past_drink_prompt_opened",
+  },
+  invite_prompt: {
+    shown: "feed_invite_prompt_shown",
+    opened: "feed_invite_prompt_opened",
+  },
+} as const;
 
 // Example first stamps shown in the empty-feed welcome — the same visual
 // language as the onboarding Passport step, so the first-run story carries
@@ -127,6 +142,7 @@ function Home() {
   const handledFeedRefreshRef = useRef<string | null>(null);
   const handledScreenshotFeedRef = useRef(false);
   const latestFeedRequestRef = useRef(0);
+  const latestCardsRequestRef = useRef(0);
   const loadingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Direct state management to avoid re-render issues
@@ -204,10 +220,16 @@ function Home() {
       setError(null);
 
       if (refresh) {
+        // Cards have their own request counter: loading the next page of
+        // reviews must not discard cards still on their way, only a newer
+        // refresh (or a switch to People) may.
+        const cardsRequestId = latestCardsRequestRef.current + 1;
+        latestCardsRequestRef.current = cardsRequestId;
         if (source === "club" && !isScreenshotFeed) {
           // Never blocks or fails the feed: no cards is a fine outcome.
           void getFeedVenueCards({ memberId: profileId }).then((cards) => {
-            if (isCurrentRequest()) setVenueCards(cards);
+            if (cardsRequestId === latestCardsRequestRef.current)
+              setVenueCards(cards);
           });
         } else {
           setVenueCards([]);
@@ -738,11 +760,7 @@ function Home() {
     shownVenueCardsRef.current.add(key);
     if (isFeedPromptCard(card)) {
       void markFeedPromptShown(card.kind);
-      void AnalyticService.capture(
-        card.kind === "first_review_prompt"
-          ? "feed_review_prompt_shown"
-          : "feed_past_drink_prompt_shown"
-      );
+      void AnalyticService.capture(PROMPT_EVENTS[card.kind].shown);
       return;
     }
     void markVenueCardShown(card.venueId);
@@ -775,18 +793,26 @@ function Home() {
 
   const handlePromptPress = useCallback(
     (card: FeedPromptCardData) => {
+      void AnalyticService.capture(PROMPT_EVENTS[card.kind].opened);
       if (card.kind === "first_review_prompt") {
-        void AnalyticService.capture("feed_review_prompt_opened");
         navigateToReview();
         return;
       }
-      void AnalyticService.capture("feed_past_drink_prompt_opened");
+      if (card.kind === "invite_prompt") {
+        void shareInviteViaSheet(profile ?? null).then((shared) => {
+          if (!shared) return;
+          setVenueCards((cards) =>
+            cards.filter((item) => item.kind !== "invite_prompt")
+          );
+        });
+        return;
+      }
       if (requireMembership("review"))
         router.navigate(
           routes.review({ start: "library", startToken: String(Date.now()) })
         );
     },
-    [navigateToReview, requireMembership, router]
+    [navigateToReview, requireMembership, router, profile]
   );
 
   const renderFeedItem = useCallback(

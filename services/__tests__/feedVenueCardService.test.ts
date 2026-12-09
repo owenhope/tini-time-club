@@ -29,6 +29,8 @@ import {
   decodeFeedVenueCard,
   feedPromptDue,
   getFeedVenueCards,
+  markFeedPromptActed,
+  PROMPT_ACTED_PAUSE_MS,
   markFeedPromptShown,
   PAST_DRINK_QUIET_MS,
   markVenueCardShown,
@@ -171,7 +173,16 @@ it("makes the prompt due again after a week", async () => {
   expect(
     await feedPromptDue("first_review_prompt", 1_000 + CARD_REPEAT_MS)
   ).toBe(true);
-  expect(await feedPromptDue("past_drink_prompt", 1_000)).toBe(true);
+  // Member prompts show on every load; only acting on the invite rests it.
+  await markFeedPromptShown("past_drink_prompt", 1_000);
+  expect(await feedPromptDue("past_drink_prompt", 1_001)).toBe(true);
+  await markFeedPromptActed("invite_prompt", 1_000);
+  expect(
+    await feedPromptDue("invite_prompt", 1_000 + PROMPT_ACTED_PAUSE_MS - 1)
+  ).toBe(false);
+  expect(
+    await feedPromptDue("invite_prompt", 1_000 + PROMPT_ACTED_PAUSE_MS)
+  ).toBe(true);
 });
 
 describe("past-drink prompt", () => {
@@ -215,7 +226,7 @@ describe("past-drink prompt", () => {
     expect(cards.some((card) => card.kind === "past_drink_prompt")).toBe(true);
   });
 
-  it("is not offered to recent posters, visitors, or twice in a week", async () => {
+  it("is not offered to recent posters or visitors", async () => {
     mockRpc.mockResolvedValue(localCards);
     mockLatestReview.mockResolvedValue({
       data: [{ inserted_at: new Date().toISOString() }],
@@ -232,9 +243,7 @@ describe("past-drink prompt", () => {
       false
     );
 
-    await markFeedPromptShown("past_drink_prompt");
-    const again = await getFeedVenueCards({ memberId: "member-1" });
-    expect(again.some((card) => card.kind === "past_drink_prompt")).toBe(false);
+    // A member who just posted is no longer quiet, so it stops on its own.
   });
 
   it("gives way to the first-review prompt in an empty area", async () => {
@@ -251,5 +260,59 @@ describe("past-drink prompt", () => {
       "first_review_prompt",
       "top_near_you",
     ]);
+  });
+});
+
+describe("invite prompt", () => {
+  const topCard = (id: number) => ({
+    kind: "top_near_you",
+    venueId: id,
+    venue: { ...venue, id },
+  });
+  beforeEach(() => {
+    mockRpc.mockResolvedValue({
+      data: {
+        cards: [topCard(50), topCard(51)],
+        context: { basis: "device", widened: false, nearbyEmpty: false },
+      },
+      error: null,
+    });
+  });
+
+  it("goes to active members in the second slot", async () => {
+    mockLatestReview.mockResolvedValue({
+      data: [{ inserted_at: new Date().toISOString() }],
+      error: null,
+    });
+    const cards = await getFeedVenueCards({ memberId: "member-1" });
+    expect(cards.map((card) => card.kind)).toEqual([
+      "top_near_you",
+      "invite_prompt",
+      "top_near_you",
+    ]);
+  });
+
+  it("is not shown to quiet members or visitors, and rests after a share", async () => {
+    mockLatestReview.mockResolvedValue({ data: [], error: null });
+    const quiet = await getFeedVenueCards({ memberId: "member-1" });
+    expect(quiet.some((card) => card.kind === "invite_prompt")).toBe(false);
+
+    mockLatestReview.mockResolvedValue({
+      data: [{ inserted_at: new Date().toISOString() }],
+      error: null,
+    });
+    const visitor = await getFeedVenueCards();
+    expect(visitor.some((card) => card.kind === "invite_prompt")).toBe(false);
+
+    // Shown on every load while eligible...
+    await markFeedPromptShown("invite_prompt");
+    const again = await getFeedVenueCards({ memberId: "member-1" });
+    expect(again.some((card) => card.kind === "invite_prompt")).toBe(true);
+    // ...until the member shares, then it rests for 30 days.
+    await markFeedPromptActed("invite_prompt");
+    const afterShare = await getFeedVenueCards({ memberId: "member-1" });
+    expect(afterShare.some((card) => card.kind === "invite_prompt")).toBe(
+      false
+    );
   });
 });

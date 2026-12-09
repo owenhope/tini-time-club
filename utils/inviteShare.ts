@@ -1,4 +1,5 @@
 import AnalyticService from "@/services/analyticsService";
+import { markFeedPromptActed } from "@/services/feedVenueCardService";
 import { Platform, Share } from "react-native";
 import type { Profile } from "@/types/types";
 import { TTC_WEB_ORIGIN } from "@/utils/shareUrls";
@@ -66,9 +67,9 @@ export const shareInviteViaSheet = async (profile: InviteProfile) => {
         };
 
   const result = await Share.share(content);
-  await logInviteShare(
-    "sheet",
-    result.action === Share.sharedAction ? "shared" : "dismissed",
-    url
-  );
+  const shared = result.action === Share.sharedAction;
+  await logInviteShare("sheet", shared ? "shared" : "dismissed", url);
+  // Any successful invite (feed card or Settings) rests the feed's invite card.
+  if (shared) await markFeedPromptActed("invite_prompt");
+  return shared;
 };

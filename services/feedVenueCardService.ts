@@ -40,19 +40,26 @@ export interface FeedVenueCard {
  * - first_review_prompt: the member's area has no reviewed venues at all.
  * - past_drink_prompt: a member who hasn't posted in two weeks is invited to
  *   post a Martini they've already had, from their camera roll.
- * Each appears at most once a week, and at most one per refresh.
+ * - invite_prompt: a member who has posted in the last two weeks is invited
+ *   to share the club with a friend.
+ * The empty-area prompt appears at most weekly; the member prompts show on
+ * every feed load while the member qualifies, and the invite rests for 30
+ * days after a share. Only one prompt shows per refresh.
  */
-export type FeedPromptKind = "first_review_prompt" | "past_drink_prompt";
+export type FeedPromptKind =
+  "first_review_prompt" | "past_drink_prompt" | "invite_prompt";
 
 export interface FeedPromptCard {
   kind: FeedPromptKind;
-  venueId: "first-review" | "past-drink";
+  venueId: "first-review" | "past-drink" | "invite";
 }
 
 export type FeedCard = FeedVenueCard | FeedPromptCard;
 
 export const isFeedPromptCard = (card: FeedCard): card is FeedPromptCard =>
-  card.kind === "first_review_prompt" || card.kind === "past_drink_prompt";
+  card.kind === "first_review_prompt" ||
+  card.kind === "past_drink_prompt" ||
+  card.kind === "invite_prompt";
 
 export interface FeedCardContext {
   basis: FeedCardArea["basis"];
@@ -64,7 +71,26 @@ const SHOWN_KEY = "feed-venue-cards:shown:v1";
 const PROMPT_SHOWN_KEYS: Record<FeedPromptKind, string> = {
   first_review_prompt: "feed-venue-cards:first-review-prompt:v1",
   past_drink_prompt: "feed-venue-cards:past-drink-prompt:v1",
+  invite_prompt: "feed-venue-cards:invite-prompt:v1",
 };
+const PROMPT_ACTED_KEYS: Partial<Record<FeedPromptKind, string>> = {
+  invite_prompt: "feed-venue-cards:invite-prompt-acted:v1",
+};
+/**
+ * Minimum time between showings. The member prompts are small, so they show
+ * on every feed load while the member qualifies; the empty-area prompt
+ * stays weekly.
+ */
+export const PROMPT_REPEAT_MS: Record<FeedPromptKind, number> = {
+  first_review_prompt: 7 * 24 * 60 * 60 * 1000,
+  past_drink_prompt: 0,
+  invite_prompt: 0,
+};
+/**
+ * After the member does the thing, the prompt rests. Posting a past Martini
+ * needs no entry: a member who posts stops being quiet.
+ */
+export const PROMPT_ACTED_PAUSE_MS = 30 * 24 * 60 * 60 * 1000;
 /** Members who haven't posted for this long are offered the past-drink card. */
 export const PAST_DRINK_QUIET_MS = 14 * 24 * 60 * 60 * 1000;
 export const CARD_REPEAT_MS = 7 * 24 * 60 * 60 * 1000;
@@ -161,13 +187,45 @@ export const markVenueCardShown = async (venueId: string, now = Date.now()) => {
   }
 };
 
-/** Each prompt appears at most once a week. */
+/**
+ * A prompt is due when it hasn't shown within its PROMPT_REPEAT_MS and the
+ * member hasn't acted on it within PROMPT_ACTED_PAUSE_MS.
+ */
 export const feedPromptDue = async (kind: FeedPromptKind, now = Date.now()) => {
   try {
+    const actedKey = PROMPT_ACTED_KEYS[kind];
+    if (actedKey) {
+      const acted = Number(await AsyncStorage.getItem(actedKey));
+      if (
+        Number.isFinite(acted) &&
+        acted > 0 &&
+        now - acted < PROMPT_ACTED_PAUSE_MS
+      )
+        return false;
+    }
+    if (PROMPT_REPEAT_MS[kind] <= 0) return true;
     const last = Number(await AsyncStorage.getItem(PROMPT_SHOWN_KEYS[kind]));
-    return !Number.isFinite(last) || last <= 0 || now - last >= CARD_REPEAT_MS;
+    return (
+      !Number.isFinite(last) ||
+      last <= 0 ||
+      now - last >= PROMPT_REPEAT_MS[kind]
+    );
   } catch {
     return false;
+  }
+};
+
+/** Record that the member acted on a prompt (e.g. shared an invite). */
+export const markFeedPromptActed = async (
+  kind: FeedPromptKind,
+  now = Date.now()
+) => {
+  const key = PROMPT_ACTED_KEYS[kind];
+  if (!key) return;
+  try {
+    await AsyncStorage.setItem(key, String(now));
+  } catch (error) {
+    warn("[FeedVenueCards] Unable to remember a prompt action:", error);
   }
 };
 
@@ -250,16 +308,23 @@ export async function getFeedVenueCards({
         ...venueCards,
       ];
     }
-    if (
-      memberId &&
-      (await feedPromptDue("past_drink_prompt")) &&
-      (await memberIsQuiet(memberId).catch(() => false))
-    ) {
-      const prompt: FeedPromptCard = {
-        kind: "past_drink_prompt",
-        venueId: "past-drink",
-      };
-      return [...venueCards.slice(0, 1), prompt, ...venueCards.slice(1)];
+    // Members split by activity: quiet ones are invited to post a past
+    // Martini, active ones to bring a friend, on every load while eligible.
+    if (memberId) {
+      const quiet = await memberIsQuiet(memberId).catch(() => null);
+      const kind: FeedPromptKind | null =
+        quiet === true
+          ? "past_drink_prompt"
+          : quiet === false
+            ? "invite_prompt"
+            : null;
+      if (kind && (await feedPromptDue(kind))) {
+        const prompt: FeedPromptCard = {
+          kind,
+          venueId: kind === "past_drink_prompt" ? "past-drink" : "invite",
+        };
+        return [...venueCards.slice(0, 1), prompt, ...venueCards.slice(1)];
+      }
     }
     return venueCards;
   } catch (error) {

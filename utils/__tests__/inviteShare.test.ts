@@ -2,6 +2,7 @@ import { Share } from "react-native";
 import { shareInviteViaSheet } from "@/utils/inviteShare";
 import { supabase } from "@/utils/supabase";
 import { requestPassportReconciliation } from "@/utils/passport-reconciliation-events";
+import { markFeedPromptActed } from "@/services/feedVenueCardService";
 jest.mock("react-native", () => ({
   Platform: { OS: "ios" },
   Share: {
@@ -16,6 +17,9 @@ jest.mock("@/services/analyticsService", () => ({
 }));
 jest.mock("@/utils/supabase", () => ({ supabase: { rpc: jest.fn() } }));
 jest.mock("@/utils/log", () => ({ warn: jest.fn() }));
+jest.mock("@/services/feedVenueCardService", () => ({
+  markFeedPromptActed: jest.fn(async () => undefined),
+}));
 jest.mock("@/utils/passport-reconciliation-events", () => ({
   requestPassportReconciliation: jest.fn(),
 }));
@@ -37,14 +41,16 @@ it("reconciles the invite stamp after the sheet reports a share", async () => {
     expect.objectContaining({ p_outcome: "shared" })
   );
   expect(requestPassportReconciliation).toHaveBeenCalledTimes(1);
+  expect(markFeedPromptActed).toHaveBeenCalledWith("invite_prompt");
 });
 it("does not award a dismissed invitation", async () => {
   jest.mocked(Share.share).mockResolvedValue({
     action: Share.dismissedAction,
     activityType: undefined,
   });
-  await shareInviteViaSheet(null);
+  await expect(shareInviteViaSheet(null)).resolves.toBe(false);
   expect(requestPassportReconciliation).not.toHaveBeenCalled();
+  expect(markFeedPromptActed).not.toHaveBeenCalled();
 });
 it("does not reconcile when tracking fails", async () => {
   jest

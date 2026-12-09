@@ -223,9 +223,9 @@ appeared after the 3rd review, then the far-away label above.
 ## Past-drink card (9 December 2026)
 
 Members who haven't posted in 14 days (including those who never have) get a
-"Had a good one lately? Post a Martini from your camera roll" card, at most
-once a week, in the second card slot. Its chartreuse **Add from photos** button
-opens the review composer with the photo library already open
+a chartreuse card, "Had a great Martini lately? You can post a Tini Time
+Review from the past", on every feed load while the member qualifies, in the
+second card slot. Tapping it opens the review composer with the photo library already open
 (`routes.review({ start: "library", startToken })`; the token lets the
 already-mounted Review tab open the picker again). The "Review the first
 Martini near you" card wins when both are due, and only one prompt shows per
@@ -238,6 +238,20 @@ towards the member's location. Events `feed_past_drink_prompt_shown` and
 
 Follow-up idea: iOS passes the photo's location with the pick ("Location
 Included"), so the composer could suggest the venue where the photo was taken.
+
+## Invite card (9 December 2026)
+
+Members who have posted in the last 14 days get the same compact chartreuse
+card instead: "Know someone who loves a Martini? Invite a friend to Tini Time
+Club", on every feed load while the member qualifies, in the second card
+slot. After a successful share (from the card or Settings) it rests for 30
+days. Tapping it opens
+the existing invite share sheet (`shareInviteViaSheet`, the same flow as
+Settings, which already logs `log_invite_share` and `shared_app`). Quiet
+members get the past-drink card and active members the invite card, so a
+member never sees both. Events `feed_invite_prompt_shown` and
+`feed_invite_prompt_opened`; migration
+`20261209220000_feed_invite_prompt_events.sql`.
 
 ## Phase 2: dropped (9 December 2026)
 
