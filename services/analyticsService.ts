@@ -28,6 +28,8 @@ export type AnalyticEventType =
   | "golden_glass_empty"
   | "golden_glass_load_failed"
   | "golden_glass_venue_selected"
+  | "feed_venue_card_shown"
+  | "feed_venue_card_opened"
   | "venue_viewed"
   | "venue_save_requested"
   | "venue_save_resumed"

@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import {
   Animated,
   Platform,
@@ -35,6 +41,18 @@ import {
 import { makeStyles, useTheme } from "@/theme";
 import { log, warn } from "@/utils/log";
 import { routes } from "@/utils/routes";
+import VenueFeedCard from "@/components/feed/VenueFeedCard";
+import {
+  getFeedVenueCards,
+  markVenueCardShown,
+  type FeedVenueCard,
+} from "@/services/feedVenueCardService";
+import AnalyticService from "@/services/analyticsService";
+import {
+  interleaveFeedCards,
+  type FeedItem,
+} from "@/utils/interleaveFeedCards";
+import { v4 as uuidv4 } from "uuid";
 import { subscribeToReviewUpdates } from "@/utils/reviewEvents";
 import { getTiniTimeGreeting } from "@/utils/tiniTime";
 import { withTimeout } from "@/utils/async";
@@ -60,6 +78,10 @@ const PULL_REFRESH_DISTANCE = 90;
 const MIN_REFRESH_SPINNER_MS = 650;
 const FEED_LOAD_ERROR_MESSAGE = "We couldn't load the club right now.";
 type FeedSource = "club" | "people";
+// A card counts as shown only once half of it is on screen: FlatList mounts
+// items ahead of the viewport, and a pre-rendered card must not be logged or
+// kept out of the feed for a week.
+const VENUE_CARD_VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 
 // Example first stamps shown in the empty-feed welcome — the same visual
 // language as the onboarding Passport step, so the first-run story carries
@@ -113,6 +135,9 @@ function Home() {
   const [error, setError] = useState<string | null>(null);
   const [lastRefreshTime, setLastRefreshTime] = useState<number>(0);
   const [feedSource, setFeedSource] = useState<FeedSource>("club");
+  // Venue cards ride along with the Club feed only, fetched once per refresh.
+  const [venueCards, setVenueCards] = useState<FeedVenueCard[]>([]);
+  const shownVenueCardsRef = useRef<Set<string>>(new Set());
   // A different line every day of the week — the block is the first thing the
   // club says to you, and saying the same thing seven days running is how a
   // welcome stops being read.
@@ -172,6 +197,17 @@ function Home() {
       const isCurrentRequest = () => requestId === latestFeedRequestRef.current;
 
       setError(null);
+
+      if (refresh) {
+        if (source === "club" && !isScreenshotFeed) {
+          // Never blocks or fails the feed: no cards is a fine outcome.
+          void getFeedVenueCards().then((cards) => {
+            if (isCurrentRequest()) setVenueCards(cards);
+          });
+        } else {
+          setVenueCards([]);
+        }
+      }
 
       try {
         let screenshotUserId: string | undefined;
@@ -681,6 +717,74 @@ function Home() {
     ]
   );
 
+  const feedItems = useMemo(
+    () =>
+      interleaveFeedCards(
+        reviews,
+        feedSource === "club" ? venueCards : [],
+        hasMore
+      ),
+    [reviews, venueCards, feedSource, hasMore]
+  );
+
+  const handleVenueCardShown = useCallback((card: FeedVenueCard) => {
+    const key = `${card.kind}:${card.venueId}`;
+    if (shownVenueCardsRef.current.has(key)) return;
+    shownVenueCardsRef.current.add(key);
+    void markVenueCardShown(card.venueId);
+    void AnalyticService.capture("feed_venue_card_shown", {
+      journeyId: uuidv4(),
+      venueId: card.venueId,
+      journeySource: "feed_card",
+    });
+  }, []);
+
+  const handleVenueCardPress = useCallback(
+    (card: FeedVenueCard) => {
+      const journeyId = uuidv4();
+      void AnalyticService.capture("feed_venue_card_opened", {
+        journeyId,
+        venueId: card.venueId,
+        journeySource: "feed_card",
+      });
+      router.push(
+        routes.place(card.venueId, {
+          name: card.venue.name,
+          ...(card.venue.address ? { address: card.venue.address } : {}),
+          source: "feed_card",
+          journeyId,
+        })
+      );
+    },
+    [router]
+  );
+
+  const renderFeedItem = useCallback(
+    ({ item }: { item: FeedItem<Review, FeedVenueCard> }) =>
+      item.type === "review" ? (
+        renderReviewItem({ item: item.review })
+      ) : (
+        <VenueFeedCard
+          card={item.card}
+          onPress={() => handleVenueCardPress(item.card)}
+        />
+      ),
+    [renderReviewItem, handleVenueCardPress]
+  );
+
+  const handleViewableItemsChanged = useCallback(
+    ({
+      viewableItems,
+    }: {
+      viewableItems: { item: FeedItem<Review, FeedVenueCard> }[];
+    }) => {
+      for (const { item } of viewableItems) {
+        if (item.type === "venue") handleVenueCardShown(item.card);
+      }
+    },
+    [handleVenueCardShown]
+  );
+
   // Cleanup timeouts on unmount. The cleanup must read the refs at unmount
   // time — the timeouts are (re)armed long after this mount-only effect runs,
   // so copying `.current` into locals here would clear nothing.
@@ -794,9 +898,11 @@ function Home() {
 
       <FlatList
         ref={flatListRef}
-        data={reviews}
-        renderItem={renderReviewItem}
-        keyExtractor={(item) => item.id}
+        data={feedItems}
+        renderItem={renderFeedItem}
+        keyExtractor={(item) => item.key}
+        viewabilityConfig={VENUE_CARD_VIEWABILITY}
+        onViewableItemsChanged={handleViewableItemsChanged}
         onScroll={handleFeedScroll}
         scrollEventThrottle={16}
         onEndReached={onEndReached}

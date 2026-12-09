@@ -24,6 +24,10 @@ let mockProfile: {
 let mockAuthenticated = true;
 let mockPageHasMore = false;
 let mockReviewUpdateCallback: (() => void) | null = null;
+let mockVenueCards: unknown[] = [];
+type FeedListItem = { type: string; review?: { id: string } };
+const isReviewItem = (item: FeedListItem) => item.type === "review";
+const reviewIdOf = (item: FeedListItem) => item.review!.id;
 
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
@@ -85,6 +89,15 @@ jest.mock("@/services/reviewFeedService", () => ({
     nextCursor: mockPageHasMore ? { insertedAt: "cursor", id: "cursor" } : null,
     hasMore: mockPageHasMore,
   }),
+}));
+
+jest.mock("@/services/feedVenueCardService", () => ({
+  getFeedVenueCards: async () => mockVenueCards,
+  markVenueCardShown: async () => undefined,
+}));
+jest.mock("@/services/analyticsService", () => ({
+  __esModule: true,
+  default: { capture: jest.fn(async () => undefined) },
 }));
 
 jest.mock("@/utils/supabase", () => ({
@@ -188,6 +201,7 @@ describe("Feed startup loading", () => {
 
   beforeEach(() => {
     mockPageHasMore = false;
+    mockVenueCards = [];
     mockGetReviews.mockReset();
     mockGetReviews.mockImplementation(() => new Promise(() => undefined));
     mockOpenMembership.mockClear();
@@ -399,7 +413,8 @@ describe("Feed startup loading", () => {
     expect(
       renderer!.root
         .findByType(FlatList)
-        .props.data.map((review: { id: string }) => review.id)
+        .props.data.filter(isReviewItem)
+        .map(reviewIdOf)
     ).toEqual(["people-review"]);
 
     await act(async () => {
@@ -410,7 +425,8 @@ describe("Feed startup loading", () => {
     expect(
       renderer!.root
         .findByType(FlatList)
-        .props.data.map((review: { id: string }) => review.id)
+        .props.data.filter(isReviewItem)
+        .map(reviewIdOf)
     ).toEqual(["people-review"]);
   });
 
@@ -440,11 +456,53 @@ describe("Feed startup loading", () => {
 
     const ids = renderer!.root
       .findByType(FlatList)
-      .props.data.map((review: { id: string }) => review.id);
+      .props.data.filter(isReviewItem)
+      .map(reviewIdOf);
     expect(mockGetReviews).toHaveBeenCalledTimes(6);
     expect(ids).toHaveLength(120);
     expect(ids[0]).toBe("review-0");
     expect(ids[119]).toBe("review-119");
+  });
+
+  it("mixes a venue card into the Club feed after the third review", async () => {
+    mockVenueCards = [
+      {
+        kind: "top_near_you",
+        venueId: "50",
+        venue: {
+          id: "50",
+          name: "Prophecy",
+          address: null,
+          rating: 4.8,
+          totalRatings: 3,
+          isGoldenGlass: true,
+          goldenGlassRank: 1,
+        },
+        newReviewCount: 0,
+      },
+    ];
+    mockGetReviews.mockResolvedValueOnce(
+      Array.from({ length: 5 }, (_, index) => ({
+        id: `review-${index}`,
+        user_id: "club-member",
+      }))
+    );
+
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+
+    const keys = renderer!.root
+      .findByType(FlatList)
+      .props.data.map((item: { key: string }) => item.key);
+    expect(keys).toEqual([
+      "review:review-0",
+      "review:review-1",
+      "review:review-2",
+      "venue-card:top_near_you:50",
+      "review:review-3",
+      "review:review-4",
+    ]);
   });
 
   it("keeps the newest reviews when a refresh exceeds the cache limit", async () => {
@@ -460,7 +518,8 @@ describe("Feed startup loading", () => {
 
     const cachedReviewIds = renderer!.root
       .findByType(FlatList)
-      .props.data.map((review: { id: string }) => review.id);
+      .props.data.filter(isReviewItem)
+      .map(reviewIdOf);
 
     expect(cachedReviewIds).toHaveLength(100);
     expect(cachedReviewIds[0]).toBe("review-0");

@@ -191,7 +191,8 @@ export const routes = {
     params?: {
       name?: string;
       address?: string;
-      source?: "golden_glass" | "favorites_own" | "favorites_other";
+      source?:
+        "golden_glass" | "favorites_own" | "favorites_other" | "feed_card";
       journeyId?: string;
     }
   ) =>

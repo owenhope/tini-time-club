@@ -133,7 +133,8 @@ const Location = () => {
       : params.source === "golden_glass"
         ? "golden_glass"
         : params.source === "favorites_own" ||
-            params.source === "favorites_other"
+            params.source === "favorites_other" ||
+            params.source === "feed_card"
           ? params.source
           : "venue",
     typeof params.journeyId === "string" ? params.journeyId : undefined

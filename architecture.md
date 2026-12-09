@@ -193,7 +193,7 @@ Home City's mount-time detection does not repeat or discard its selection.
 
 Venue views, visitor save requests, membership gates, authentication/onboarding,
 and save attempts/outcomes can share a random `journey_id`, numeric `venue_id`,
-and allowlisted `journey_source` (`venue`, `shared_venue`, or `golden_glass`). The client and
+and allowlisted `journey_source` (`venue`, `shared_venue`, `golden_glass`, `favorites_own`, `favorites_other`, or `feed_card`). The client and
 `app-events` share the same decoder; arbitrary properties remain excluded.
 Public venue pages mark their installed-app links as `shared_venue`. This is
 client-reported attribution, not verified acquisition or deferred install linking.
