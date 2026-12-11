@@ -197,9 +197,10 @@ jest.mock("expo-status-bar", () => ({
       .requireActual<typeof import("react")>("react")
       .createElement("StatusBar"),
 }));
+let mockFontResult: [boolean, Error | null] = [true, null];
 jest.mock("expo-font", () => ({
   ...jest.requireActual("expo-font"),
-  useFonts: () => [true],
+  useFonts: () => mockFontResult,
 }));
 jest.mock("../../assets/fonts/Figtree-Variable.ttf", () => 1);
 jest.mock("@expo-google-fonts/dm-mono", () => ({
@@ -460,6 +461,24 @@ describe("root startup routing", () => {
       expect(mockHideAsync).toHaveBeenCalledTimes(1);
     }
   );
+
+  it("routes with system fonts if brand font loading fails", async () => {
+    mockFontResult = [false, new Error("font unavailable")];
+    try {
+      mockProfileState = { profile: null, loading: false };
+      mockPathname = "/welcome";
+      mockGetSession.mockResolvedValue({
+        data: { session: null },
+        error: null,
+      });
+      await act(async () => {
+        renderer = create(<RootLayoutNav />);
+      });
+      expect(mockHideAsync).toHaveBeenCalled();
+    } finally {
+      mockFontResult = [true, null];
+    }
+  });
 
   it("returns an opted-in visitor to Welcome on a cold launch", async () => {
     mockVisitorPreviewAccepted = true;

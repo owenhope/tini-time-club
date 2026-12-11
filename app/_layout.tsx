@@ -205,11 +205,16 @@ export function RootLayoutNav() {
     profileError,
     refreshProfile,
   } = useProfile();
-  const [fontsLoaded] = useFonts({
+  const [brandFontsLoaded, fontError] = useFonts({
     // One variable file covers every Figtree weight; see fontFaces.
     Figtree: require("../assets/fonts/Figtree-Variable.ttf"),
     DMMono_400Regular,
   });
+  // A failed font load is terminal. Allow the system face to render.
+  const fontsLoaded = brandFontsLoaded || Boolean(fontError);
+  useEffect(() => {
+    if (fontError) reportError("Brand fonts failed to load", fontError);
+  }, [fontError]);
   const router = useRouter();
   const pathname = usePathname();
   const [isReadyOverride, setIsReady] = useState(false);
