@@ -35,6 +35,9 @@ coverage/
 # Mobile builds do not consume the web admin, database project, tests, CI, or
 # repository planning documents.
 admin/
+output/
+marketing/
+app-store-designs/
 # The app and Edge Function share this client-safe journey validator.
 supabase/*
 !supabase/functions
