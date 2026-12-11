@@ -264,83 +264,107 @@ class ImageCache {
     const generation = this.cacheGeneration;
     const results: Record<string, string> = {};
     const uncachedPaths: string[] = [];
+    const waiting: Promise<void>[] = [];
 
-    // Check cache for all images first
-    for (const path of imagePaths) {
-      const cacheKey = this.reviewCacheKey(path);
-      const cached = this.memoryCache.get(cacheKey) as CachedSignedUrl;
-
+    for (const path of new Set(imagePaths)) {
+      const key = this.reviewCacheKey(path);
+      const cached = this.memoryCache.get(key) as CachedSignedUrl | undefined;
       if (cached && Date.now() < cached.expiresAt) {
-        // Empty string is the "missing image" sentinel — leave those out so
-        // callers' `urls[path] || path` fallback stays on the raw path.
-        if (cached.signedUrl) {
-          results[path] = cached.signedUrl;
-        }
+        if (cached.signedUrl) results[path] = cached.signedUrl;
+        continue;
+      }
+      const pending = this.pendingRequests.get(key);
+      if (pending) {
+        waiting.push(
+          pending.then((url) => {
+            if (url) results[path] = url;
+          })
+        );
       } else {
         uncachedPaths.push(path);
       }
     }
 
-    // Sign all uncached paths in ONE storage API call — the previous
-    // per-path createSignedUrl fan-out cost ~20 HTTPS round trips per feed
-    // page before any photo could render.
-    if (uncachedPaths.length > 0) {
-      const uniquePaths = [...new Set(uncachedPaths)];
-      try {
-        const { data, error } = await supabase.storage
-          .from("review_images")
-          .createSignedUrls(uniquePaths, 7200);
-
-        if (generation !== this.cacheGeneration) return {};
-
-        if (error) throw error;
-
-        const now = Date.now();
-        const toPersist: [string, string][] = [];
-
-        for (const item of data ?? []) {
-          const path = item.path;
-          if (!path) continue;
-
-          if (item.error && !isMissingObject(item.error)) continue;
-          if (!item.error && !item.signedUrl) continue;
-
-          // Missing objects get the same empty sentinel as before, so a
-          // deleted image doesn't trigger a re-fetch on every page load.
-          const signedUrl = item.error ? "" : (item.signedUrl ?? "");
-          const cached: CachedSignedUrl = {
-            signedUrl,
-            timestamp: now,
-            expiresAt:
-              now +
-              (signedUrl
-                ? this.REVIEW_IMAGE_CACHE_DURATION
-                : this.MISSING_IMAGE_CACHE_DURATION),
-          };
-          this.memoryCache.set(this.reviewCacheKey(path), cached);
-          if (signedUrl)
-            toPersist.push([
-              `image_cache_${this.reviewCacheKey(path)}`,
-              JSON.stringify(cached),
-            ]);
-
-          if (signedUrl) {
-            results[path] = signedUrl;
-          }
-        }
-
-        // One batched write instead of one setItem per image.
-        if (toPersist.length > 0) {
-          await this.queueStorage(async () => {
-            if (generation === this.cacheGeneration)
-              await AsyncStorage.multiSet(toPersist);
-          });
-        }
-      } catch (error) {
-        reportError("Error batch-signing review image URLs:", error);
+    if (uncachedPaths.length) {
+      // Publish each path before yielding so single reads and overlapping pages
+      // share the batch. Never wait on another batch's unrelated paths.
+      const batch = this.signReviewImages(uncachedPaths, generation);
+      for (const path of uncachedPaths) {
+        const key = this.reviewCacheKey(path);
+        const pending = batch.then((urls) => urls[path] ?? null);
+        this.pendingRequests.set(key, pending);
+        waiting.push(
+          pending.then((url) => {
+            if (this.pendingRequests.get(key) === pending)
+              this.pendingRequests.delete(key);
+            if (url) results[path] = url;
+          })
+        );
       }
     }
 
+    await Promise.all(waiting);
+    return generation === this.cacheGeneration ? results : {};
+  }
+
+  private async signReviewImages(
+    uniquePaths: string[],
+    generation: number
+  ): Promise<Record<string, string>> {
+    const results: Record<string, string> = {};
+    try {
+      const { data, error } = await supabase.storage
+        .from("review_images")
+        .createSignedUrls(uniquePaths, 7200);
+
+      if (generation !== this.cacheGeneration) return {};
+
+      if (error) throw error;
+
+      const now = Date.now();
+      const toPersist: [string, string][] = [];
+
+      for (const item of data ?? []) {
+        const path = item.path;
+        if (!path) continue;
+
+        if (item.error && !isMissingObject(item.error)) continue;
+        if (!item.error && !item.signedUrl) continue;
+
+        // Missing objects get the same empty sentinel as before, so a
+        // deleted image doesn't trigger a re-fetch on every page load.
+        const signedUrl = item.error ? "" : (item.signedUrl ?? "");
+        const cached: CachedSignedUrl = {
+          signedUrl,
+          timestamp: now,
+          expiresAt:
+            now +
+            (signedUrl
+              ? this.REVIEW_IMAGE_CACHE_DURATION
+              : this.MISSING_IMAGE_CACHE_DURATION),
+        };
+        this.memoryCache.set(this.reviewCacheKey(path), cached);
+        if (signedUrl)
+          toPersist.push([
+            `image_cache_${this.reviewCacheKey(path)}`,
+            JSON.stringify(cached),
+          ]);
+
+        if (signedUrl) {
+          results[path] = signedUrl;
+        }
+      }
+
+      // One batched write instead of one setItem per image.
+      if (toPersist.length > 0) {
+        await this.queueStorage(async () => {
+          if (generation === this.cacheGeneration)
+            await AsyncStorage.multiSet(toPersist);
+        });
+      }
+    } catch (error) {
+      reportError("Error batch-signing review image URLs:", error);
+    }
     return generation === this.cacheGeneration ? results : {};
   }
 

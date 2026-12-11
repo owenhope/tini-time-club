@@ -104,6 +104,77 @@ describe("review image delivery", () => {
     }
   );
 
+  it("shares a cold feed batch with Activity and a single read, then reuses all warm paths", async () => {
+    const paths = Array.from({ length: 20 }, (_, i) => i + ".jpg");
+    mockCreateSignedUrls.mockImplementation(async (requested: string[]) => ({
+      data: requested.map((path) => ({ path, signedUrl: "signed:" + path })),
+      error: null,
+    }));
+    for (let pass = 0; pass < 2; pass++) {
+      const [feed, activity, detail] = await Promise.all([
+        imageCache.getReviewImageUrls(paths),
+        imageCache.getReviewImageUrls(paths.slice(0, 8)),
+        imageCache.getReviewImageUrl(paths[0]),
+      ]);
+      expect(Object.keys(feed)).toHaveLength(20);
+      expect(Object.keys(activity)).toHaveLength(8);
+      expect(detail).toBe("signed:0.jpg");
+      expect(mockCreateSignedUrls).toHaveBeenCalledTimes(1);
+      expect(mockCreateSignedUrl).not.toHaveBeenCalled();
+      expect(imageCache.getCacheStats().pendingRequests).toBe(0);
+    }
+  });
+
+  it("joins a pending single read and signs only new paths across overlapping batches", async () => {
+    mockCreateSignedUrl.mockResolvedValue({
+      data: { signedUrl: "one" },
+      error: null,
+    });
+    mockCreateSignedUrls.mockImplementation(async (paths: string[]) => ({
+      data: paths.map((path) => ({ path, signedUrl: path })),
+      error: null,
+    }));
+    const [, first, second] = await Promise.all([
+      imageCache.getReviewImageUrl("a"),
+      imageCache.getReviewImageUrls(["a", "b", "b"]),
+      imageCache.getReviewImageUrls(["b", "c"]),
+    ]);
+    expect(first).toEqual({ a: "one", b: "b" });
+    expect(second).toEqual({ b: "b", c: "c" });
+    expect(mockCreateSignedUrls.mock.calls).toEqual([
+      [["b"], 7200],
+      [["c"], 7200],
+    ]);
+  });
+
+  it("discards joined work on logout without clearing the new session's in-flight batch", async () => {
+    let finish!: (value: unknown) => void;
+    let fresh!: (value: unknown) => void;
+    mockCreateSignedUrls
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            fresh = resolve;
+          })
+      );
+    const old = imageCache.getReviewImageUrls(["a"]);
+    const joined = imageCache.getReviewImageUrls(["a"]);
+    await imageCache.clearCache();
+    const current = imageCache.getReviewImageUrls(["a"]);
+    finish({ data: [{ path: "a", signedUrl: "old" }], error: null });
+    expect(await Promise.all([old, joined])).toEqual([{}, {}]);
+    const single = imageCache.getReviewImageUrl("a");
+    fresh({ data: [{ path: "a", signedUrl: "new" }], error: null });
+    expect(await current).toEqual({ a: "new" });
+    expect(await single).toBe("new");
+  });
+
   it("returns the signed object URL without a runtime transform", async () => {
     const path = `direct-delivery-${Date.now()}.jpg`;
     const signedUrl =
