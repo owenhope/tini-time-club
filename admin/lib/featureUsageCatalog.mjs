@@ -2,7 +2,6 @@
 export const ADMIN_PAGE_EVENTS = [
   "page_dashboard",
   "page_live",
-  "page_health",
   "page_users",
   "page_reviews",
   "page_places",
@@ -60,7 +59,7 @@ export function adminPageEvent(pathname) {
       ? "page_analytics"
       : `page_analytics_${path.split("/").at(-1)}`;
   const match = path.match(
-    /^\/admin\/(live|health|users|reviews|places|locations|notifications|claims|inquiries|reports|emails|share-preview)(?:\/[^/]+)?$/
+    /^\/admin\/(live|users|reviews|places|locations|notifications|claims|inquiries|reports|emails|share-preview)(?:\/[^/]+)?$/
   );
   if (!match) return null;
   return `page_${match[1] === "locations" ? "places" : match[1].replaceAll("-", "_")}`;

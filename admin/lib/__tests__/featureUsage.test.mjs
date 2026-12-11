@@ -11,11 +11,12 @@ import {
   resolveFeatureUsage,
 } from "../analytics/featureUsageModel.mjs";
 
-test("admin routes exclude public, login, API and arbitrary paths; identifiers stay local", () => {
+test("admin routes exclude public, login, API, retired and arbitrary paths; identifiers stay local", () => {
   for (const path of [
     "/",
     "/admin/login",
     "/admin/api/usage",
+    "/admin/health",
     "/admin/not-a-feature",
   ])
     assert.equal(adminPageEvent(path), null);
@@ -29,9 +30,10 @@ test("admin routes exclude public, login, API and arbitrary paths; identifiers s
     "page_analytics_features"
   );
 });
-test("browser ingestion cannot submit server action events or arbitrary identifiers", () => {
+test("browser ingestion rejects retired page events, server action events and arbitrary identifiers", () => {
   const id = "4a417008-b238-41c9-83da-6cab50032694";
   assert.equal(validPageUsage({ id, event: "page_dashboard" }), true);
+  assert.equal(validPageUsage({ id, event: "page_health" }), false);
   assert.equal(
     validPageUsage({ id, event: "action_notification_sent" }),
     false

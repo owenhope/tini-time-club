@@ -8,7 +8,6 @@ import ThemeToggle from "@/components/ThemeToggle";
 type ActiveSection =
   | "dashboard"
   | "live"
-  | "health"
   | "users"
   | "marketing-web"
   | "marketing-app-store"
@@ -28,7 +27,6 @@ type ActiveSection =
 const CORE_NAV = [
   { href: "/admin", key: "dashboard", label: "Dashboard" },
   { href: "/admin/live", key: "live", label: "Live", meta: "Now" },
-  { href: "/admin/health", key: "health", label: "Health" },
   { href: "/admin/users", key: "users", label: "Members" },
   { href: "/admin/reviews", key: "reviews", label: "Reviews" },
   {
@@ -133,15 +131,9 @@ export default function AdminShell({
             className="mt-8 min-h-0 flex-1 space-y-6 overflow-y-auto pb-4"
             aria-label="Admin"
           >
-            <div>
-              <p className="mb-2 px-3 text-[11px] font-black uppercase tracking-[0.18em] text-stone-400">
-                Core
-              </p>
-              <div className="space-y-1">
-                {CORE_NAV.map((item) => navLink(item, active))}
-              </div>
-            </div>
-
+            <AdminNavGroup title="Core" defaultCollapsed={false}>
+              {CORE_NAV.map((item) => navLink(item, active))}
+            </AdminNavGroup>
             <AdminNavGroup title="Marketing">
               {MARKETING_NAV.map((item) => navLink(item, active))}
             </AdminNavGroup>

@@ -14,9 +14,11 @@ const subscribe = (notify: () => void) => {
 
 export default function AdminNavGroup({
   title,
+  defaultCollapsed = true,
   children,
 }: {
   title: string;
+  defaultCollapsed?: boolean;
   children: React.ReactNode;
 }) {
   const id = useId();
@@ -25,12 +27,15 @@ export default function AdminNavGroup({
     subscribe,
     () => {
       try {
-        return window.localStorage.getItem(storageKey) !== "expanded";
+        const preference = window.localStorage.getItem(storageKey);
+        return preference === null
+          ? defaultCollapsed
+          : preference !== "expanded";
       } catch {
-        return true;
+        return defaultCollapsed;
       }
     },
-    () => true
+    () => defaultCollapsed
   );
   const [override, setOverride] = useState<boolean | null>(null);
   const collapsed = override ?? savedCollapsed;

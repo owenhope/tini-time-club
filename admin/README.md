@@ -55,9 +55,6 @@ the server (`server-only` imports make client-side use a build error).
   traffic, visitor-to-member installations, and the latest privacy-safe app
   actions. Anonymous figures are distinct random installations, not inferred
   people; installation and session IDs never reach the rendered feed.
-- **Health** — a range-aware operational readout with growth wins and losses,
-  auth and retention detail, moderation status, transparent definitions, and
-  direct links to investigate each signal.
 - **Product analytics** — onboarding and first/second-review funnels from
   authoritative rows; follows, likes, comments, shares, and invites from their
   source tables; plus D7 installation retention, auth-session health, and app
