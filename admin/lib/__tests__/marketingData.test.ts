@@ -1,4 +1,6 @@
-jest.mock("next/cache", () => ({ unstable_cache: (load: () => unknown) => load }));
+jest.mock("next/cache", () => ({
+  unstable_cache: (load: () => unknown) => load,
+}));
 jest.mock("server-only", () => ({}));
 jest.mock("google-auth-library", () => ({
   JWT: jest.fn(() => ({

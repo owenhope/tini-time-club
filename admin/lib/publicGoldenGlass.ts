@@ -1,6 +1,9 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { GUIDE_TAG, type PublishedMartiniGuide } from "@/lib/publishedMartiniGuides";
+import {
+  GUIDE_TAG,
+  type PublishedMartiniGuide,
+} from "@/lib/publishedMartiniGuides";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 type SnapshotRow = {

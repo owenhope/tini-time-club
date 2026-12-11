@@ -1,4 +1,6 @@
-jest.mock("next/cache", () => ({ unstable_cache: (load: () => unknown) => load }));
+jest.mock("next/cache", () => ({
+  unstable_cache: (load: () => unknown) => load,
+}));
 jest.mock("server-only", () => ({}));
 import {
   decodeSocialPost,

@@ -157,9 +157,7 @@ export const fetchProductTelemetry = async (
 export const fetchDashboardKpis = (range: DateRange): Promise<DashboardKpis> =>
   fetchAnalyticsOverview(range).then(dashboardKpisFromOverview);
 
-const fetchTierDistribution = async (): Promise<
-  TierDistributionRow[]
-> => {
+const fetchTierDistribution = async (): Promise<TierDistributionRow[]> => {
   // Buckets mirror the app's Passport rank ladder (utils/ranking.ts).
   const ranges = [
     db()
