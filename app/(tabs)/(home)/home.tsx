@@ -997,10 +997,9 @@ function ViewerFeed({
         removeClippedSubviews={process.env.EXPO_OS === "android"}
         maxToRenderPerBatch={5}
         updateCellsBatchingPeriod={16}
-        // Each card is ~1.3 screens tall (square photo + header + footer), so
-        // 3 items is already several screens of runway; 10 meant mounting a
-        // dozen screens of content and photo decodes before first paint.
-        initialNumToRender={3}
+        // One review fills a phone screen. Let the next batch mount offscreen
+        // cards after the first photo can paint.
+        initialNumToRender={1}
         windowSize={7}
       />
 
