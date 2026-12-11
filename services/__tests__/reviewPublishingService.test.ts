@@ -97,7 +97,7 @@ describe("publishReview", () => {
       ],
     });
 
-    expect(mockRpc).toHaveBeenCalledWith("publish_review_v2", {
+    expect(mockRpc).toHaveBeenCalledWith("publish_review_v3", {
       p_comment: "Cold and bright.",
       p_image_url: "member-1/review.jpg",
       p_latitude: 49.28,
@@ -167,7 +167,7 @@ describe("publishReview", () => {
     const removeImage = jest.fn(async () => undefined);
     mockRpc.mockResolvedValue({
       data: null,
-      error: { message: "Database unavailable" },
+      error: { code: "22023", message: "Invalid review" },
     });
 
     await expect(
@@ -177,6 +177,21 @@ describe("publishReview", () => {
       stage: "database",
     });
     expect(removeImage).toHaveBeenCalledWith("member-1/review.jpg");
+  });
+
+  it.each([
+    { data: null, error: { code: "", message: "offline" } },
+    { data: {}, error: null },
+  ])("keeps the upload on an ambiguous response", async (response) => {
+    mockRpc.mockResolvedValueOnce(response);
+    const removeImage = jest.fn();
+    await expect(
+      publishReview(draft, {
+        uploadImage: async () => "member-1/review.jpg",
+        removeImage,
+      })
+    ).rejects.toThrow();
+    expect(removeImage).not.toHaveBeenCalled();
   });
 
   it("does not call the database when upload returns no path", async () => {

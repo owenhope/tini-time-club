@@ -445,25 +445,34 @@ class DatabaseService {
     reviewId: string,
     updates: ReviewUpdates,
     userId?: string,
-    mentions?: MentionSpan[] | null
+    mentions?: MentionSpan[] | null,
+    expectedImagePath?: string
   ): Promise<any> {
     if (mentions !== undefined) {
       const caption = trimMentionBody(updates.comment ?? "", mentions ?? []);
-      const { data, error } = await supabase.rpc("update_review_v2", {
-        p_comment: caption.text,
-        p_image_url: updates.image_url,
-        p_location_id:
-          updates.location == null ? null : Number(updates.location),
-        p_mentions:
-          mentions === null
-            ? null
-            : mentionPayload(caption.text, caption.mentions),
-        p_presentation: updates.presentation,
-        p_review_id: Number(reviewId),
-        p_spirit_id: updates.spirit == null ? null : Number(updates.spirit),
-        p_taste: updates.taste,
-        p_type_id: updates.type == null ? null : Number(updates.type),
-      });
+      const { data, error } = await supabase.rpc(
+        expectedImagePath === undefined
+          ? "update_review_v2"
+          : "update_review_v3",
+        {
+          ...(expectedImagePath === undefined
+            ? {}
+            : { p_expected_image_url: expectedImagePath }),
+          p_comment: caption.text,
+          p_image_url: updates.image_url,
+          p_location_id:
+            updates.location == null ? null : Number(updates.location),
+          p_mentions:
+            mentions === null
+              ? null
+              : mentionPayload(caption.text, caption.mentions),
+          p_presentation: updates.presentation,
+          p_review_id: Number(reviewId),
+          p_spirit_id: updates.spirit == null ? null : Number(updates.spirit),
+          p_taste: updates.taste,
+          p_type_id: updates.type == null ? null : Number(updates.type),
+        }
+      );
       if (error) throw error;
       if (mentions !== null && caption.mentions.length) {
         void AnalyticService.capture("mention_submitted", {

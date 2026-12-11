@@ -103,38 +103,46 @@ describe("review composer submission orchestration", () => {
       "review-1",
       expect.objectContaining({ image_url: "member-1/new.jpg" }),
       "member-1",
-      []
+      [],
+      "member-1/old.jpg"
     );
   });
 
-  it("removes a replacement image when an edit fails", async () => {
-    const removeImage = jest.fn(async () => undefined);
+  it.each([
+    { code: "PT409", remove: true },
+    { code: "", remove: false },
+  ])(
+    "handles edit failure $code without deleting a possibly committed upload",
+    async ({ code, remove }) => {
+      const removeImage = jest.fn(async () => undefined);
 
-    await expect(
-      submitEditedReview(
-        {
-          reviewId: "review-1",
-          userId: "member-1",
-          originalImagePath: "member-1/old.jpg",
-          photoChanged: true,
-          spirit: 1,
-          type: 2,
-          taste: 4,
-          presentation: 5,
-          comment: "Updated",
-          mentions: [],
-        },
-        {
-          uploadImage: async () => "member-1/new.jpg",
-          removeImage,
-          resolveLocationId: async () => "location-2",
-          updateReview: async () => {
-            throw new Error("update failed");
+      await expect(
+        submitEditedReview(
+          {
+            reviewId: "review-1",
+            userId: "member-1",
+            originalImagePath: "member-1/old.jpg",
+            photoChanged: true,
+            spirit: 1,
+            type: 2,
+            taste: 4,
+            presentation: 5,
+            comment: "Updated",
+            mentions: [],
           },
-        }
-      )
-    ).rejects.toThrow("update failed");
+          {
+            uploadImage: async () => "member-1/new.jpg",
+            removeImage,
+            resolveLocationId: async () => "location-2",
+            updateReview: async () => {
+              throw Object.assign(new Error("update failed"), { code });
+            },
+          }
+        )
+      ).rejects.toThrow("update failed");
 
-    expect(removeImage).toHaveBeenCalledWith("member-1/new.jpg");
-  });
+      if (remove) expect(removeImage).toHaveBeenCalledWith("member-1/new.jpg");
+      else expect(removeImage).not.toHaveBeenCalled();
+    }
+  );
 });

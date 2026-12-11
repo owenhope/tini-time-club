@@ -87,8 +87,10 @@ callers. Keep these interfaces small and make them the test surface.
 - `activityService` exposes page loading, unseen counts, receipt mutations, and
   Realtime subscription. It decodes untrusted JSON and hydrates review images.
 - `reviewPublishingService` uploads the image, calls the transactional publish
-  RPC, and compensates by deleting the uploaded object if the database stage
-  fails.
+  RPC, and removes uploads on confirmed database rejection. The v3 RPC
+  returns the stored receipt for a repeated upload path. The composer retains
+  that path for ambiguous retries until the draft is closed or the photo changes.
+  Photo edits require the original path to match under a row lock.
 - `databaseService` owns general cached reads and cache invalidation for
   profiles, reviews, and related data.
 - `mentionService` owns mention candidate lookup, validation payloads, and

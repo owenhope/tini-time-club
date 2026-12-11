@@ -1,3 +1,4 @@
+import { isReviewWriteRejected } from "@/utils/reviewWrite";
 import type { MentionSpan } from "@/types/types";
 import type { ReviewUpdates } from "@/services/databaseService";
 import type {
@@ -80,7 +81,8 @@ export interface ReviewComposerEditDependencies {
     reviewId: string,
     updates: ReviewUpdates,
     userId: string,
-    mentions: MentionSpan[] | null
+    mentions: MentionSpan[] | null,
+    expectedImagePath: string
   ) => Promise<unknown>;
 }
 
@@ -111,6 +113,8 @@ export async function submitEditedReview(
   dependencies: ReviewComposerEditDependencies
 ): Promise<ReviewComposerEditResult> {
   let uploadedImagePath: string | null = null;
+  let writeStarted = false;
+  let locationId: string | number | null;
 
   try {
     if (input.photoChanged) {
@@ -120,7 +124,8 @@ export async function submitEditedReview(
       }
     }
 
-    const locationId = await dependencies.resolveLocationId();
+    locationId = await dependencies.resolveLocationId();
+    writeStarted = true;
     await dependencies.updateReview(
       input.reviewId,
       {
@@ -133,18 +138,20 @@ export async function submitEditedReview(
         comment: input.comment,
       },
       input.userId,
-      input.mentions
+      input.mentions,
+      input.originalImagePath
     );
-
-    if (uploadedImagePath) {
-      await dependencies.removeImage(input.originalImagePath);
-    }
-
-    return { locationId };
   } catch (error) {
-    if (uploadedImagePath) {
+    if (uploadedImagePath && (!writeStarted || isReviewWriteRejected(error))) {
       await dependencies.removeImage(uploadedImagePath);
     }
     throw error;
   }
+
+  // Once committed, failures removing the old image cannot undo the edit.
+  if (uploadedImagePath && uploadedImagePath !== input.originalImagePath)
+    await dependencies
+      .removeImage(input.originalImagePath)
+      .catch(() => undefined);
+  return { locationId };
 }

@@ -245,6 +245,12 @@ function ReviewComposer() {
     number | null
   >(null);
   // Includes the review just posted; read once the member is back on the feed.
+  const pendingUpload = useRef<{
+    member: string;
+    photo: string;
+    path: string;
+  } | null>(null);
+  const submitting = useRef(false);
   const postedReviewCountRef = useRef(0);
   const [captionMentions, setCaptionMentions] = useState<MentionSpan[]>([]);
   /** True when the edit flow could not load the review's stored mentions. */
@@ -424,6 +430,7 @@ function ReviewComposer() {
   const animatedStyle = { opacity };
 
   const discardReview = () => {
+    pendingUpload.current = null;
     dispatchFlow({ type: "reset" });
     setPhoto(null);
     setPhotoDimensions(null);
@@ -740,7 +747,14 @@ function ReviewComposer() {
       goBack();
     } catch (error) {
       reportError("Error updating review:", error);
-      setSubmitError("We couldn't save your changes. Please try again.");
+      setSubmitError(
+        typeof error === "object" &&
+          error &&
+          "code" in error &&
+          error.code === "PT409"
+          ? "The photo changed since you opened this review. Reopen it to edit the latest version."
+          : "We couldn't save your changes. Please try again."
+      );
       setIsSubmitting(false);
     }
   };
@@ -768,8 +782,20 @@ function ReviewComposer() {
         },
         {
           publishReview,
-          uploadImage: () => uploadImage(profile.id),
-          removeImage: removeReviewImage,
+          uploadImage: async () => {
+            const pending = pendingUpload.current;
+            if (pending?.member === profile.id && pending.photo === photo)
+              return pending.path;
+            const path = await uploadImage(profile.id);
+            if (path && photo)
+              pendingUpload.current = { member: profile.id, photo, path };
+            return path;
+          },
+          removeImage: async (path) => {
+            if (pendingUpload.current?.path === path)
+              pendingUpload.current = null;
+            await removeReviewImage(path);
+          },
           onStage: (stage) => {
             if (stage === "upload") setSubmissionMessage("Uploading image...");
             if (stage === "database")
@@ -799,6 +825,7 @@ function ReviewComposer() {
       return;
     }
 
+    pendingUpload.current = null;
     setSubmissionMessage("Review created successfully!");
     postedReviewCountRef.current = (profile.review_count ?? 0) + 1;
     await databaseService.clearReviewCaches();
@@ -876,9 +903,13 @@ function ReviewComposer() {
   const submitReview = () => {
     const commentValue = watchedValues.comment?.trim();
     if (!isEditMode && (!commentValue || commentValue.length === 0)) return;
-    handleSubmit(
+    if (submitting.current || isSubmitting) return;
+    submitting.current = true;
+    void handleSubmit(
       isEditMode ? handleUpdateReview : handleUploadAndCreateReview
-    )();
+    )().finally(() => {
+      submitting.current = false;
+    });
   };
   const reviewHeaderActions: HeaderAction[] = [
     ...(isEditMode

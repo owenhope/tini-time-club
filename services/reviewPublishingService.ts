@@ -1,3 +1,4 @@
+import { isReviewWriteRejected } from "@/utils/reviewWrite";
 import { getRankTier, type RankTier } from "@/utils/ranking";
 import { supabase } from "@/utils/supabase";
 import type { MentionSpan } from "@/types/types";
@@ -114,7 +115,7 @@ const decodePublishedReview = (
 /**
  * Upload the image, then publish all relational review effects in one
  * database transaction. Storage cannot join a Postgres transaction, so a
- * failed database call compensates by deleting the newly uploaded object.
+ * lost response must preserve the upload for an idempotent retry.
  */
 export async function publishReview(
   draft: ReviewPublishDraft,
@@ -132,10 +133,11 @@ export async function publishReview(
   }
 
   let published: PublishedReview;
+  let rejected = false;
   try {
     onStage?.("database");
     const caption = trimMentionBody(draft.comment, draft.mentions ?? []);
-    const { data, error } = await supabase.rpc("publish_review_v2", {
+    const { data, error } = await supabase.rpc("publish_review_v3", {
       p_comment: caption.text,
       p_image_url: imagePath,
       p_latitude: finiteNumber(draft.location.latitude),
@@ -150,7 +152,10 @@ export async function publishReview(
       p_type_id: finiteNumber(draft.typeId),
       p_mentions: mentionPayload(caption.text, caption.mentions),
     });
-    if (error) throw error;
+    if (error) {
+      rejected = isReviewWriteRejected(error);
+      throw error;
+    }
     if (caption.mentions.length) {
       void AnalyticService.capture("mention_submitted", {
         surface: "review",
@@ -161,7 +166,7 @@ export async function publishReview(
     published = decodePublishedReview(data, imagePath);
   } catch (error) {
     try {
-      await removeImage(imagePath);
+      if (rejected) await removeImage(imagePath);
     } catch (cleanupError) {
       onCleanupError?.(cleanupError);
     }
