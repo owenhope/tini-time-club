@@ -153,6 +153,14 @@ describe("getReviewPage", () => {
     expect(mockGetReviewImageUrls).not.toHaveBeenCalled();
   });
 
+  it("skips the mention request when the entire feed page has plain text", async () => {
+    mockRpc.mockResolvedValueOnce({ data: { reviews: [review] }, error: null });
+    const page = await getReviewPage({ viewerId: "viewer-1" });
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(page.reviews[0].mentions).toEqual([]);
+    expect(page.reviews[0].recent_comments?.[0].mentions).toEqual([]);
+  });
+
   it("loads a cursor page and hydrates mention metadata in one batch", async () => {
     mockRpc.mockImplementation(async (functionName: string) => {
       if (functionName === "get_mention_spans_v1") {
@@ -160,7 +168,15 @@ describe("getReviewPage", () => {
       }
       return {
         data: {
-          reviews: [review],
+          reviews: [
+            {
+              ...review,
+              comment: "Cheers @olive",
+              recent_comments: [
+                { ...review.recent_comments[0], body: "Thanks @gin" },
+              ],
+            },
+          ],
           nextCursor: {
             insertedAt: review.inserted_at,
             id: 91,

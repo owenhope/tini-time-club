@@ -150,14 +150,23 @@ export const fetchMentionSpans = async ({
     .filter((row): row is MentionRow => row !== null);
 };
 
+// A bound mention always starts with @. Leave exact matching and access
+// checks to the server, but skip the round trip for plain-text pages.
+const mentionCommentIds = (comments: Comment[]) =>
+  comments
+    .filter((comment) => comment.body?.includes("@"))
+    .map((comment) => comment.id);
+
 export const hydrateReviewMentions = async (
   reviews: Review[]
 ): Promise<Review[]> => {
   if (!reviews.length) return reviews;
   const comments = reviews.flatMap((review) => review.recent_comments ?? []);
   const rows = await fetchMentionSpans({
-    reviewIds: reviews.map((review) => review.id),
-    commentIds: comments.map((comment) => comment.id),
+    reviewIds: reviews
+      .filter((review) => review.comment?.includes("@"))
+      .map((review) => review.id),
+    commentIds: mentionCommentIds(comments),
   });
   const reviewMentions = new Map<string, MentionSpan[]>();
   const commentMentions = new Map<string, MentionSpan[]>();
@@ -182,7 +191,7 @@ export const hydrateCommentMentions = async <T extends Comment>(
 ): Promise<T[]> => {
   if (!comments.length) return comments;
   const rows = await fetchMentionSpans({
-    commentIds: comments.map((comment) => comment.id),
+    commentIds: mentionCommentIds(comments),
   });
   const mentions = new Map<string, MentionSpan[]>();
   for (const row of rows) {

@@ -13,6 +13,7 @@ jest.mock("@/utils/supabase", () => ({
 import {
   clearMentionSearchCache,
   hydrateReviewMentions,
+  hydrateCommentMentions,
   searchMentionCandidates,
 } from "@/services/mentionService";
 import type { Review } from "@/types/types";
@@ -250,6 +251,26 @@ describe("mentionService", () => {
     });
 
     await expect(request).resolves.toEqual([]);
+  });
+
+  it("requests only candidate sources, including previews on plain reviews", async () => {
+    mockRpc.mockResolvedValue({ data: { mentions: [] } });
+    const plain = { id: 8, body: "Cheers", inserted_at: review.inserted_at };
+    await hydrateReviewMentions([
+      {
+        ...review,
+        comment: "Plain",
+        recent_comments: [plain, ...review.recent_comments!],
+      },
+    ]);
+    expect(mockRpc).toHaveBeenCalledWith("get_mention_spans_v1", {
+      p_review_ids: [],
+      p_comment_ids: [7],
+    });
+    expect(await hydrateCommentMentions([plain])).toEqual([
+      { ...plain, mentions: [] },
+    ]);
+    expect(mockRpc).toHaveBeenCalledTimes(1);
   });
 
   it("hydrates review and comment ranges in one batch", async () => {
