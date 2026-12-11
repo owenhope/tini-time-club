@@ -27,6 +27,7 @@ class AuthCache {
   private pendingRequests = new Map<string, Promise<any>>();
   private cacheGeneration = 0;
   private profileOwnerId: string | null = null;
+  private startupRead: Promise<void> | null = null;
   private storageWork: Promise<void> = Promise.resolve();
 
   private queueStorage(operation: () => Promise<void>): Promise<void> {
@@ -77,6 +78,12 @@ class AuthCache {
     let generation = this.cacheGeneration;
     const user = await this.getUser();
     if (!user || generation !== this.cacheGeneration) return null;
+    // The root starts hydration alongside session restoration. A fast session
+    // can otherwise trigger a network request just before the disk read wins.
+    if (!this.profileCache && this.startupRead) {
+      await this.startupRead;
+      if (generation !== this.cacheGeneration) return null;
+    }
     const cacheKey = user.id;
     const owner = this.profileOwnerId ?? this.profileCache?.profile?.id;
     if (owner && owner !== user.id) {
@@ -227,6 +234,7 @@ class AuthCache {
    */
   async clearProfileCache(): Promise<void> {
     this.cacheGeneration += 1;
+    this.startupRead = null;
     this.profileOwnerId = null;
     this.profileCache = null;
     this.pendingRequests.clear();
@@ -251,7 +259,16 @@ class AuthCache {
   async onAppStateChange(_nextAppState: string): Promise<void> {}
 
   /** Load the cached profile from storage on app start. */
-  async loadFromStorage(): Promise<void> {
+  loadFromStorage(): Promise<void> {
+    if (this.startupRead) return this.startupRead;
+    const read = this.restoreProfile().finally(() => {
+      if (this.startupRead === read) this.startupRead = null;
+    });
+    this.startupRead = read;
+    return read;
+  }
+
+  private async restoreProfile(): Promise<void> {
     const generation = this.cacheGeneration;
     try {
       const data = await AsyncStorage.getItem(PROFILE_CACHE_KEY);

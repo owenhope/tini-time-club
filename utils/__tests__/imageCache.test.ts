@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { hydrateReviewImage } from "@/utils/hydrateReviewImage";
 const mockCreateSignedUrls = jest.fn();
 const mockCreateSignedUrl = jest.fn();
@@ -101,6 +102,47 @@ describe("review image delivery", () => {
         mode === "single" ? "fresh" : { "photo.jpg": "fresh" }
       );
       expect(sign).toHaveBeenCalledTimes(2);
+    }
+  );
+
+  it.each(["single", "batch"])(
+    "shows %s results before storage finishes and still clears queued writes on logout",
+    async (mode) => {
+      const write = jest.mocked(
+        mode === "single" ? AsyncStorage.setItem : AsyncStorage.multiSet
+      );
+      let finish!: () => void;
+      const blocked = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      write.mockReturnValueOnce(blocked);
+      mockCreateSignedUrl.mockResolvedValue({ data: { signedUrl: "signed" } });
+      mockCreateSignedUrls.mockResolvedValue({
+        data: [{ path: "one", signedUrl: "signed" }],
+      });
+      let result: unknown;
+      const read = (
+        mode === "single"
+          ? imageCache.getReviewImageUrl("one")
+          : imageCache.getReviewImageUrls(["one"])
+      ).then((value) => {
+        result = value;
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const beforeWrite = result;
+      const remove = jest.mocked(AsyncStorage.multiRemove);
+      remove.mockClear();
+      const clear = imageCache.clearCache();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const removedEarly = remove.mock.calls.length;
+      finish();
+      await Promise.all([read, clear]);
+      expect(beforeWrite).toEqual(
+        mode === "single" ? "signed" : { one: "signed" }
+      );
+      expect(removedEarly).toBe(0);
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(imageCache.getCacheStats().memoryEntries).toBe(0);
     }
   );
 

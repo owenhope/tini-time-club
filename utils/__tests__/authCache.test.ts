@@ -264,6 +264,46 @@ describe("authCache.loadFromStorage", () => {
     ...overrides,
   });
 
+  it("joins an in-flight startup read before requesting the same profile", async () => {
+    signInAs("u1");
+    let release!: (value: string) => void;
+    jest.mocked(AsyncStorage.getItem).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        })
+    );
+    const hydration = authCache.loadFromStorage();
+    const profile = authCache.getProfile();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    release(JSON.stringify(storedEntry()));
+    await hydration;
+    await expect(profile).resolves.toMatchObject({
+      id: "u1",
+      username: "owen",
+    });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("ignores a startup read that crosses sign-out", async () => {
+    signInAs("u1");
+    let release!: (value: string) => void;
+    jest.mocked(AsyncStorage.getItem).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        })
+    );
+    const hydration = authCache.loadFromStorage();
+    const profile = authCache.getProfile();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    await authCache.clearProfileCache();
+    release(JSON.stringify(storedEntry()));
+    await hydration;
+    await expect(profile).resolves.toBeNull();
+    expect(from).not.toHaveBeenCalled();
+  });
+
   it("hydrates a valid persisted profile so getProfile skips the network", async () => {
     await AsyncStorage.setItem(
       PROFILE_CACHE_KEY,

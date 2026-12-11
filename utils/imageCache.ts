@@ -152,7 +152,7 @@ class ImageCache {
       };
 
       this.memoryCache.set(cacheKey, cached);
-      await this.persistToStorage(cacheKey, cached, generation);
+      void this.persistToStorage(cacheKey, cached, generation);
 
       return generation === this.cacheGeneration ? signedUrl : null;
     } catch (error: any) {
@@ -355,12 +355,15 @@ class ImageCache {
         }
       }
 
-      // One batched write instead of one setItem per image.
+      // Memory is ready for display. Keep disk writes ordered with logout
+      // cleanup without holding up the feed or any joined photo reads.
       if (toPersist.length > 0) {
-        await this.queueStorage(async () => {
+        void this.queueStorage(async () => {
           if (generation === this.cacheGeneration)
             await AsyncStorage.multiSet(toPersist);
-        });
+        }).catch((error) =>
+          reportError("Error persisting review images:", error)
+        );
       }
     } catch (error) {
       reportError("Error batch-signing review image URLs:", error);
