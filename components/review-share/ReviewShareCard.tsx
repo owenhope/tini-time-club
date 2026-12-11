@@ -244,7 +244,7 @@ const ReviewShareCard = ({
           ]}
         >
           <ExpoImage
-            source={{ uri: review.image_url }}
+            source={{ uri: review.image_url, cacheKey: review.imageCacheKey }}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             cachePolicy="memory-disk"

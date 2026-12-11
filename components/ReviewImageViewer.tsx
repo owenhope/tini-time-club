@@ -14,6 +14,7 @@ import { makeStyles } from "@/theme";
 interface ReviewImageViewerProps {
   visible: boolean;
   imageUrl: string;
+  imageCacheKey?: string;
   onClose: () => void;
 }
 
@@ -30,6 +31,7 @@ interface ReviewImageViewerProps {
 const ReviewImageViewer: React.FC<ReviewImageViewerProps> = ({
   visible,
   imageUrl,
+  imageCacheKey,
   onClose,
 }) => {
   const styles = useStyles();
@@ -157,7 +159,7 @@ const ReviewImageViewer: React.FC<ReviewImageViewerProps> = ({
                 ]}
               >
                 <ExpoImage
-                  source={{ uri: imageUrl }}
+                  source={{ uri: imageUrl, cacheKey: imageCacheKey }}
                   style={styles.image}
                   onLoad={({ source }) => {
                     if (source?.width && source?.height) {

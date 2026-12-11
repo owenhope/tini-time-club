@@ -674,7 +674,7 @@ const ReviewItemComponent = ({
       <View style={styles.previewContainer}>
         <View style={styles.imageContainer} testID="review-photo">
           <ExpoImage
-            source={{ uri: review.image_url }}
+            source={{ uri: review.image_url, cacheKey: review.imageCacheKey }}
             style={styles.reviewImage}
             contentFit="cover"
             transition={previewMode ? fadeIn(200) : 0}
@@ -739,7 +739,7 @@ const ReviewItemComponent = ({
             accessibilityLabel="View review photo"
           >
             <ExpoImage
-              source={{ uri: review.image_url }}
+              source={{ uri: review.image_url, cacheKey: review.imageCacheKey }}
               style={styles.reviewImage}
               contentFit="cover"
               transition={previewMode ? fadeIn(200) : 0}
@@ -798,6 +798,7 @@ const ReviewItemComponent = ({
       <ReviewImageViewer
         visible={imageViewerVisible}
         imageUrl={review.image_url}
+        imageCacheKey={review.imageCacheKey}
         onClose={() => setImageViewerVisible(false)}
       />
     </>

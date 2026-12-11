@@ -1,3 +1,4 @@
+import { hydrateReviewImage } from "@/utils/hydrateReviewImage";
 import { decodeReviewMembers } from "@/utils/reviewMembers";
 import type { Review } from "@/types/types";
 import { publicContentService } from "@/services/public-content-service";
@@ -124,7 +125,7 @@ export async function getReviewPage({
   ]);
   const hydratedReviews = reviewsWithMentions.map((review) => ({
     ...review,
-    image_url: imageUrls[review.image_url] || review.image_url,
+    ...hydrateReviewImage(review.image_url, imageUrls, viewerId),
   }));
   return {
     ...page,

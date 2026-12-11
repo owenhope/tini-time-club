@@ -1,3 +1,4 @@
+import { hydrateReviewImage } from "@/utils/hydrateReviewImage";
 const mockCreateSignedUrls = jest.fn();
 const mockCreateSignedUrl = jest.fn();
 
@@ -118,4 +119,19 @@ describe("review image delivery", () => {
     expect(result[path]).not.toContain("/render/image/");
     expect(result[path]).not.toContain("width=");
   });
+});
+
+it("keeps renewed signed URLs stable within a viewer and storage object", () => {
+  const key = (path: string, viewer: string, token: string) =>
+    hydrateReviewImage(
+      path,
+      { [path]: "https://example.test/image?token=" + token },
+      viewer
+    ).imageCacheKey;
+  const cached = key("a.jpg", "one", "first");
+  expect(cached).toBeTruthy();
+  expect(key("a.jpg", "one", "next")).toEqual(cached);
+  expect(key("b.jpg", "one", "next")).not.toEqual(cached);
+  expect(key("a.jpg", "two", "next")).not.toEqual(cached);
+  expect(hydrateReviewImage("a.jpg", {}, "one").imageCacheKey).toBeUndefined();
 });

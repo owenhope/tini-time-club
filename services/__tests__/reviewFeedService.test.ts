@@ -186,6 +186,7 @@ describe("getReviewPage", () => {
         expect.objectContaining({
           id: "91",
           image_url: "https://signed.test/review.jpg",
+          imageCacheKey: "review-v1:viewer-1:member-1/review.jpg",
           recent_comments: [
             expect.objectContaining({ likes_count: 3, has_liked: true }),
           ],

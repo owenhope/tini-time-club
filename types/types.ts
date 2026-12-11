@@ -119,6 +119,7 @@ export interface Review {
   id: string;
   comment: string;
   image_url: string;
+  imageCacheKey?: string;
   inserted_at: string;
   taste: number;
   presentation: number;

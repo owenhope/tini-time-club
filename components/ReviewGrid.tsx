@@ -168,7 +168,7 @@ const ReviewGrid: React.FC<ReviewGridProps> = ({
           accessibilityHint="Opens the full review"
         >
           <ExpoImage
-            source={{ uri: item.image_url }}
+            source={{ uri: item.image_url, cacheKey: item.imageCacheKey }}
             style={styles.tileImage}
             contentFit="cover"
             transition={fadeIn(150)}

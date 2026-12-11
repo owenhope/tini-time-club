@@ -1,3 +1,4 @@
+import { hydrateReviewImage } from "@/utils/hydrateReviewImage";
 import { normalizeProfile } from "@/utils/normalizeProfile";
 import { decodeReviewMembers } from "@/utils/reviewMembers";
 import { decodeComment, type DecodedComment } from "@/utils/commentDecoder";
@@ -309,7 +310,7 @@ class DatabaseService {
     const imageUrls = await imageCache.getReviewImageUrls([review.image_url]);
     const withImage = {
       ...decodeReviewMembers(review),
-      image_url: imageUrls[review.image_url] || review.image_url,
+      ...hydrateReviewImage(review.image_url, imageUrls, currentUserId),
     };
     try {
       const [withMentions] = await hydrateReviewMentions([withImage]);
