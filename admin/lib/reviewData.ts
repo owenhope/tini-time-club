@@ -40,9 +40,13 @@ const fetchReviewEngagement = async (
   return buildReviewEngagementFromCounts(reviewIds, data);
 };
 
-export const fetchReviewCounts = async (): Promise<ReviewCounts> => {
+export const fetchReviewCounts = async (
+  unfilteredPage?: Promise<{ total: number }>
+): Promise<ReviewCounts> => {
   const [total, active] = await Promise.all([
-    db().from("reviews").select("id", { count: "exact", head: true }),
+    unfilteredPage
+      ? unfilteredPage.then(({ total }) => ({ count: total, error: null }))
+      : db().from("reviews").select("id", { count: "exact", head: true }),
     db()
       .from("reviews")
       .select("id", { count: "exact", head: true })

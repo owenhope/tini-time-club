@@ -105,16 +105,17 @@ export default async function UsersPage({
   const { page, perPage } = parsePagination({ page: pageParam, per: perParam });
   const sort = parseSort(sortParam);
   const direction = parseDirection(dir);
-  const [{ profiles, total }, counts, tierDistribution, platformMix] =
+  const pageData = fetchProfiles(q, page, perPage, status, sort, direction);
+  const [{ profiles, total }, counts, tierDistribution, platformMix, userPlatforms] =
     await Promise.all([
-      fetchProfiles(q, page, perPage, status, sort, direction),
+      pageData,
       fetchProfileCounts(),
       fetchTierDistribution(),
       fetchPlatformMix(PLATFORM_WINDOW_DAYS * DAY_MS),
+      pageData.then(({ profiles }) =>
+        fetchUserPlatforms(profiles.map((profile) => profile.id))
+      ),
     ]);
-  const userPlatforms = await fetchUserPlatforms(
-    profiles.map((profile) => profile.id)
-  );
   const tierTotal = Math.max(
     1,
     tierDistribution.reduce((sum, tier) => sum + tier.count, 0)

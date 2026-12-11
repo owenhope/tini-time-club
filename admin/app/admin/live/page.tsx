@@ -11,24 +11,20 @@ import {
 } from "@/components/AdminPrimitives";
 import { fetchAudienceUsage, fetchLiveActivity } from "@/lib/analyticsData";
 import { formatRelativeDate } from "@/lib/format";
-import { fetchPlatformMix } from "@/lib/platformData";
+import { fetchLivePlatformMix } from "@/lib/platformData";
 import { platformLabel } from "@/lib/platformMix.mjs";
 import { parseRange } from "@/lib/range";
 
 export const dynamic = "force-dynamic";
 
-/** Matches the audience RPC's "active now" heartbeat window. */
-const ACTIVE_NOW_MS = 15 * 60 * 1000;
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-
 export default async function LivePage() {
   const liveRange = parseRange({ days: "7" });
-  const [audience, activity, platformsNow, platformsWeek] = await Promise.all([
-    fetchAudienceUsage(liveRange),
-    fetchLiveActivity(),
-    fetchPlatformMix(ACTIVE_NOW_MS),
-    fetchPlatformMix(WEEK_MS),
-  ]);
+  const [audience, activity, { platformsNow, platformsWeek }] =
+    await Promise.all([
+      fetchAudienceUsage(liveRange),
+      fetchLiveActivity(),
+      fetchLivePlatformMix(),
+    ]);
 
   return (
     <AdminShell active="live">

@@ -1,10 +1,14 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 import KpiCard from "@/components/KpiCard";
 import UserBadge from "@/components/UserBadge";
 import { PageHeader, Panel, StatusPill } from "@/components/AdminPrimitives";
 import { fetchDashboardKpis } from "@/lib/analyticsData";
-import { fetchDashboardActivity } from "@/lib/dashboardActivityData";
+import {
+  fetchDashboardActivity,
+  type LatestActivity,
+} from "@/lib/dashboardActivityData";
 import { fetchUserPlatforms } from "@/lib/platformData";
 import { platformLabel } from "@/lib/platformMix.mjs";
 import {
@@ -27,19 +31,24 @@ const Rank = ({ index }: { index: number }) => (
 const dashboardRowClass = "flex h-16 items-center justify-between gap-3 px-4";
 const dashboardRowLinkClass = `${dashboardRowClass} transition hover:bg-stone-50 focus:bg-stone-50 focus:outline-none`;
 
-export default async function Dashboard() {
-  const range = parseRange({});
-  const [kpis, activity] = await Promise.all([
-    fetchDashboardKpis(range),
-    fetchDashboardActivity(LATEST_COUNT),
-  ]);
-  const { latest, top } = activity;
-  const memberPlatforms = await fetchUserPlatforms(
-    latest.members.map((member) => member.id)
-  );
-
+export default function Dashboard() {
   return (
     <AdminShell active="dashboard">
+      <Suspense fallback={<p className="p-8">Loading dashboard totals…</p>}>
+        <DashboardTotals />
+      </Suspense>
+      <Suspense fallback={<p className="p-8">Loading activity…</p>}>
+        <DashboardActivity />
+      </Suspense>
+    </AdminShell>
+  );
+}
+
+async function DashboardTotals() {
+  const range = parseRange({});
+  const kpis = await fetchDashboardKpis(range);
+  return (
+    <>
       <PageHeader
         eyebrow="Operator console"
         title="Dashboard"
@@ -62,7 +71,7 @@ export default async function Dashboard() {
         density="compact"
       />
 
-      <div className="space-y-5 px-8 pb-6 pt-2">
+      <div className="px-8 pt-2">
         <section className="grid grid-cols-12 gap-4">
           <KpiCard
             label="New members"
@@ -92,217 +101,236 @@ export default async function Dashboard() {
             className="col-span-12 xl:col-span-4"
           />
         </section>
+      </div>
+    </>
+  );
+}
 
-        <section className="grid grid-cols-12 gap-4">
-          <Panel
-            title="Newest members"
-            href="/admin/users"
-            linkLabel="Members"
-            className="col-span-12 xl:col-span-4"
-          >
-            <ul className="divide-y divide-stone-100">
-              {latest.members.map((member) => (
-                <li key={member.id}>
-                  <Link
-                    href={`/admin/users/${member.id}`}
-                    className={dashboardRowLinkClass}
-                  >
+async function DashboardActivity() {
+  const { latest, top } = await fetchDashboardActivity(LATEST_COUNT);
+  return (
+    <div className="space-y-5 px-8 pb-6 pt-5">
+      <section className="grid grid-cols-12 gap-4">
+        <Suspense fallback={<p className="col-span-4 p-4">Loading members…</p>}>
+          <LatestMembers members={latest.members} />
+        </Suspense>
+
+        <Panel
+          title="Latest reviews"
+          href="/admin/reviews"
+          linkLabel="Reviews"
+          className="col-span-12 xl:col-span-4"
+        >
+          <ul className="divide-y divide-stone-100">
+            {latest.reviews.map((review) => (
+              <li key={review.id}>
+                <Link
+                  href={`/admin/reviews/${review.id}`}
+                  className={dashboardRowLinkClass}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-stone-900">
+                      {review.location?.name ?? "Unknown place"}
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-2 truncate text-xs text-stone-500">
+                      <span className="min-w-0 truncate">
+                        @{review.profile?.username ?? "unknown"} ·{" "}
+                        {formatRelativeDate(review.inserted_at)}
+                      </span>
+                      {review.state !== 1 ? (
+                        <StatusPill>Inactive</StatusPill>
+                      ) : null}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-emerald-950">
+                    {formatOverallRating(review.taste, review.presentation)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+
+        <Panel
+          title="Newest places"
+          href="/admin/places"
+          linkLabel="Places"
+          className="col-span-12 xl:col-span-4"
+        >
+          <ul className="divide-y divide-stone-100">
+            {latest.locations.map((location) => (
+              <li key={location.id}>
+                <Link
+                  href={`/admin/places/${location.id}`}
+                  className={dashboardRowLinkClass}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-bold">
+                      {location.name ?? "—"}
+                    </span>
+                    <span className="block truncate text-xs text-stone-500">
+                      {formatCityRegion(location.address) || "No address"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-stone-400">
+                    {location.inserted_at
+                      ? formatRelativeDate(location.inserted_at)
+                      : "—"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </section>
+
+      <section className="grid grid-cols-12 gap-4">
+        <Panel
+          title="Most reviews"
+          href="/admin/users"
+          linkLabel="Members"
+          className="col-span-12 xl:col-span-4"
+        >
+          <ul className="divide-y divide-stone-100">
+            {top.members.map((member, index) => (
+              <li key={member.id}>
+                <Link
+                  href={`/admin/users/${member.id}`}
+                  className={dashboardRowLinkClass}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Rank index={index} />
+                    <UserBadge profile={member} size="compact" />
+                  </span>
+                  <span className="font-mono text-sm font-semibold tabular-nums">
+                    {member.review_count ?? 0}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+
+        <Panel
+          title="Most engaged reviews"
+          href="/admin/reviews"
+          linkLabel="Reviews"
+          className="col-span-12 xl:col-span-4"
+        >
+          <ul className="divide-y divide-stone-100">
+            {top.reviews.map((review, index) => (
+              <li key={review.id}>
+                <Link
+                  href={`/admin/reviews/${review.id}`}
+                  className={dashboardRowLinkClass}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Rank index={index} />
                     <span className="min-w-0">
-                      <UserBadge profile={member} size="compact" />
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-stone-400">
-                      <span className="font-bold text-stone-600">
-                        {memberPlatforms
-                          .get(member.id)
-                          ?.map((p) => platformLabel(p.platform))
-                          .join(" · ") ?? "Not seen"}
-                      </span>
-                      <span>
-                        {member.created_at
-                          ? formatRelativeDate(member.created_at)
-                          : "—"}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-              {latest.members.length === 0 ? (
-                <li className="flex h-16 items-center px-4 text-sm text-stone-400">
-                  No members yet.
-                </li>
-              ) : null}
-            </ul>
-          </Panel>
-
-          <Panel
-            title="Latest reviews"
-            href="/admin/reviews"
-            linkLabel="Reviews"
-            className="col-span-12 xl:col-span-4"
-          >
-            <ul className="divide-y divide-stone-100">
-              {latest.reviews.map((review) => (
-                <li key={review.id}>
-                  <Link
-                    href={`/admin/reviews/${review.id}`}
-                    className={dashboardRowLinkClass}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-stone-900">
+                      <span className="block truncate text-sm font-bold">
                         {review.location?.name ?? "Unknown place"}
-                      </p>
-                      <p className="mt-0.5 flex items-center gap-2 truncate text-xs text-stone-500">
-                        <span className="min-w-0 truncate">
-                          @{review.profile?.username ?? "unknown"} ·{" "}
-                          {formatRelativeDate(review.inserted_at)}
-                        </span>
-                        {review.state !== 1 ? (
-                          <StatusPill>Inactive</StatusPill>
-                        ) : null}
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-emerald-950">
-                      {formatOverallRating(review.taste, review.presentation)}
+                      </span>
+                      <span className="block truncate text-xs text-stone-500">
+                        @{review.profile?.username ?? "unknown"} ·{" "}
+                        {formatOverallRating(review.taste, review.presentation)}
+                      </span>
                     </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Panel>
+                  </span>
+                  <span className="shrink-0 text-xs font-bold text-violet-700">
+                    {review.likes} / {review.comments}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
 
-          <Panel
-            title="Newest places"
-            href="/admin/places"
-            linkLabel="Places"
-            className="col-span-12 xl:col-span-4"
-          >
-            <ul className="divide-y divide-stone-100">
-              {latest.locations.map((location) => (
-                <li key={location.id}>
-                  <Link
-                    href={`/admin/places/${location.id}`}
-                    className={dashboardRowLinkClass}
-                  >
+        <Panel
+          title="Top places"
+          href="/admin/places"
+          linkLabel="Places"
+          className="col-span-12 xl:col-span-4"
+        >
+          <ul className="divide-y divide-stone-100">
+            {top.locations.map((location, index) => (
+              <li key={location.id}>
+                <Link
+                  href={`/admin/places/${location.id}`}
+                  className={dashboardRowLinkClass}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Rank index={index} />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold">
                         {location.name ?? "—"}
                       </span>
                       <span className="block truncate text-xs text-stone-500">
-                        {formatCityRegion(location.address) || "No address"}
+                        {location.total_ratings} reviews
                       </span>
                     </span>
-                    <span className="shrink-0 text-xs text-stone-400">
-                      {location.inserted_at
-                        ? formatRelativeDate(location.inserted_at)
-                        : "—"}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        </section>
+                  </span>
+                  <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-stone-900">
+                    {location.rating == null
+                      ? "—"
+                      : Number(location.rating).toFixed(1)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </section>
+    </div>
+  );
+}
 
-        <section className="grid grid-cols-12 gap-4">
-          <Panel
-            title="Most reviews"
-            href="/admin/users"
-            linkLabel="Members"
-            className="col-span-12 xl:col-span-4"
-          >
-            <ul className="divide-y divide-stone-100">
-              {top.members.map((member, index) => (
-                <li key={member.id}>
-                  <Link
-                    href={`/admin/users/${member.id}`}
-                    className={dashboardRowLinkClass}
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <Rank index={index} />
-                      <UserBadge profile={member} size="compact" />
-                    </span>
-                    <span className="font-mono text-sm font-semibold tabular-nums">
-                      {member.review_count ?? 0}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-
-          <Panel
-            title="Most engaged reviews"
-            href="/admin/reviews"
-            linkLabel="Reviews"
-            className="col-span-12 xl:col-span-4"
-          >
-            <ul className="divide-y divide-stone-100">
-              {top.reviews.map((review, index) => (
-                <li key={review.id}>
-                  <Link
-                    href={`/admin/reviews/${review.id}`}
-                    className={dashboardRowLinkClass}
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <Rank index={index} />
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-bold">
-                          {review.location?.name ?? "Unknown place"}
-                        </span>
-                        <span className="block truncate text-xs text-stone-500">
-                          @{review.profile?.username ?? "unknown"} ·{" "}
-                          {formatOverallRating(
-                            review.taste,
-                            review.presentation
-                          )}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-xs font-bold text-violet-700">
-                      {review.likes} / {review.comments}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-
-          <Panel
-            title="Top places"
-            href="/admin/places"
-            linkLabel="Places"
-            className="col-span-12 xl:col-span-4"
-          >
-            <ul className="divide-y divide-stone-100">
-              {top.locations.map((location, index) => (
-                <li key={location.id}>
-                  <Link
-                    href={`/admin/places/${location.id}`}
-                    className={dashboardRowLinkClass}
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <Rank index={index} />
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-bold">
-                          {location.name ?? "—"}
-                        </span>
-                        <span className="block truncate text-xs text-stone-500">
-                          {location.total_ratings} reviews
-                        </span>
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-stone-900">
-                      {location.rating == null
-                        ? "—"
-                        : Number(location.rating).toFixed(1)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        </section>
-      </div>
-    </AdminShell>
+async function LatestMembers({
+  members,
+}: {
+  members: LatestActivity["members"];
+}) {
+  const memberPlatforms = await fetchUserPlatforms(
+    members.map((member) => member.id)
+  );
+  return (
+    <Panel
+      title="Newest members"
+      href="/admin/users"
+      linkLabel="Members"
+      className="col-span-12 xl:col-span-4"
+    >
+      <ul className="divide-y divide-stone-100">
+        {members.map((member) => (
+          <li key={member.id}>
+            <Link
+              href={`/admin/users/${member.id}`}
+              className={dashboardRowLinkClass}
+            >
+              <span className="min-w-0">
+                <UserBadge profile={member} size="compact" />
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-stone-400">
+                <span className="font-bold text-stone-600">
+                  {memberPlatforms
+                    .get(member.id)
+                    ?.map((p) => platformLabel(p.platform))
+                    .join(" · ") ?? "Not seen"}
+                </span>
+                <span>
+                  {member.created_at
+                    ? formatRelativeDate(member.created_at)
+                    : "—"}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+        {members.length === 0 ? (
+          <li className="flex h-16 items-center px-4 text-sm text-stone-400">
+            No members yet.
+          </li>
+        ) : null}
+      </ul>
+    </Panel>
   );
 }

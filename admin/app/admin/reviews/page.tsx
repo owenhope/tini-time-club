@@ -30,9 +30,10 @@ export default async function ReviewsPage({
 }) {
   const { q, page: pageParam, per: perParam, state } = await searchParams;
   const { page, perPage } = parsePagination({ page: pageParam, per: perParam });
+  const pageData = fetchAllReviews(q, page, perPage, state);
   const [{ reviews, total }, counts] = await Promise.all([
-    fetchAllReviews(q, page, perPage, state),
-    fetchReviewCounts(),
+    pageData,
+    fetchReviewCounts(!q && !state ? pageData : undefined),
   ]);
 
   const query = new URLSearchParams();

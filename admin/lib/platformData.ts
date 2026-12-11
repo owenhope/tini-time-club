@@ -25,7 +25,7 @@ const fetchPresenceSince = async (since: Date): Promise<PresenceRow[]> => {
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await db()
       .from("app_usage_presence")
-      .select(PRESENCE_COLUMNS)
+      .select("installation_id,audience,user_id,platform,last_seen_at")
       .gte("last_seen_at", since.toISOString())
       .order("installation_id")
       .range(from, from + PAGE_SIZE - 1);
@@ -44,6 +44,17 @@ export const fetchPlatformMix = async (
   const since = new Date(Date.now() - windowMs);
   return summarizePlatformMix(await fetchPresenceSince(since), since);
 };
+
+/** Both Live panels use the same heartbeat snapshot and cutoff clock. */
+export async function fetchLivePlatformMix() {
+  const now = Date.now();
+  const week = new Date(now - 7 * 24 * 60 * 60 * 1000);
+  const rows = await fetchPresenceSince(week);
+  return {
+    platformsNow: summarizePlatformMix(rows, new Date(now - 15 * 60 * 1000)),
+    platformsWeek: summarizePlatformMix(rows, week),
+  };
+}
 
 /** Platforms each of these members has opened the app on. */
 export const fetchUserPlatforms = async (
