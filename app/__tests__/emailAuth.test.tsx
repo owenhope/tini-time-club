@@ -53,7 +53,7 @@ jest.mock("@/theme", () => {
   };
 });
 
-jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
+jest.mock("@/components/shared/icons", () => ({ Ionicons: () => null }));
 
 describe("reviewer account", () => {
   it("matches only the reviewer address, ignoring case and spaces", () => {

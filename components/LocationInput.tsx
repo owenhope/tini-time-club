@@ -7,7 +7,7 @@ import {
   ScrollView,
 } from "react-native";
 import LocationSearchField from "@/components/shared/LocationSearchField";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { Controller } from "react-hook-form";
 import * as Haptics from "expo-haptics";
 import * as Location from "expo-location";

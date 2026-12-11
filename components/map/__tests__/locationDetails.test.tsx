@@ -33,7 +33,7 @@ jest.mock("@/context/membership-context", () => ({
   useMembership: () => ({ requireMembership: mockRequireMembership }),
 }));
 
-jest.mock("@expo/vector-icons", () => ({
+jest.mock("@/components/shared/icons", () => ({
   Ionicons: () => null,
 }));
 

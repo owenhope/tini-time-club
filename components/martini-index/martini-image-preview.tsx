@@ -11,7 +11,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { StatusBar } from "expo-status-bar";
 import { AppText } from "@/components/shared";
 import { makeStyles } from "@/theme";

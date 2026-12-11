@@ -10,7 +10,7 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import * as Haptics from "expo-haptics";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AppText, PassportIcon, SegmentedControl } from "@/components/shared";
 import { PassportStamp } from "@/components/passport/passport-stamp";

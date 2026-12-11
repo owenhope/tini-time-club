@@ -91,7 +91,7 @@ jest.mock("@/theme", () => ({
   makeStyles: () => () => ({}),
   useTheme: () => ({ colors: {} }),
 }));
-jest.mock("@expo/vector-icons", () => ({ Ionicons: "Ionicons" }));
+jest.mock("@/components/shared/icons", () => ({ Ionicons: "Ionicons" }));
 jest.mock("expo-image-picker", () => ({}));
 jest.mock("expo-image-manipulator", () => ({}));
 jest.mock("expo-file-system", () => ({}));

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { AppText } from "@/components/shared";
 import ReviewTag from "@/components/shared/review-tag";
 import { makeStyles, useTheme } from "@/theme";

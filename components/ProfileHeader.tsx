@@ -10,7 +10,7 @@ import {
   Pressable,
   ActivityIndicator,
 } from "react-native";
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialIcons } from "@/components/shared/icons";
 import { MemberAvatar, StatCard } from "@/components/shared";
 import AppHeader, { type HeaderAction } from "@/components/nav/AppHeader";
 import { makeStyles, useTheme } from "@/theme";

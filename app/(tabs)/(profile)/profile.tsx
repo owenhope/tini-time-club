@@ -6,7 +6,7 @@ import * as ImagePicker from "expo-image-picker";
 import { PhotoUploadError } from "@/utils/photoUpload";
 import { saveAvatar } from "@/services/avatarService";
 import { useProfile } from "@/context/profile-context";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@/components/shared/icons";
 import { MartiniIcon } from "@/components/shared";
 import {
   Redirect,

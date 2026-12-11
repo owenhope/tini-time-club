@@ -5,7 +5,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@/components/shared/icons";
 import { Image as ExpoImage } from "expo-image";
 import type { ActivityDisplayRow } from "@/types/activity";
 import MemberAvatar from "@/components/shared/MemberAvatar";

@@ -3,10 +3,9 @@ import React from "react";
 import { Linking, Pressable, View, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
-import { Button, MartiniIcon } from "@/components/shared";
+import { Button, MartiniIcon, PassportIcon } from "@/components/shared";
 import { makeStyles, useTheme } from "@/theme";
 import { routes } from "@/utils/routes";
 import { acceptVisitorPreview } from "@/services/visitor-session";
@@ -17,17 +16,14 @@ import { LEGAL_URLS } from "@/utils/legalUrls";
 
 const FEATURES = [
   {
-    icon: "map-search-outline" as const,
     title: "Find your next great Martini",
     palette: "brand" as const,
   },
   {
-    icon: "glass-cocktail" as const,
     title: "Share your finds",
     palette: "secondary" as const,
   },
   {
-    icon: "passport" as const,
     title: "Build Your Passport",
     palette: "highlight" as const,
   },
@@ -72,7 +68,7 @@ const Welcome = () => {
     <View style={styles.container}>
       <StatusBar style="dark" />
       <Image
-        source={require("@/assets/images/nightlife-martini-table.png")}
+        source={require("@/assets/images/nightlife-martini-table.webp")}
         style={styles.backgroundImage}
         contentFit="cover"
         accessibilityLabel="Friends toasting with three Martinis"
@@ -103,17 +99,16 @@ const Welcome = () => {
                     },
                   ]}
                 >
-                  {feature.palette === "brand" ? (
+                  {feature.palette === "highlight" ? (
+                    <PassportIcon
+                      size={20}
+                      color={featureColors[feature.palette].icon}
+                    />
+                  ) : (
                     <MartiniIcon
                       size={20}
                       color={featureColors[feature.palette].icon}
-                      filled
-                    />
-                  ) : (
-                    <MaterialCommunityIcons
-                      name={feature.icon}
-                      size={20}
-                      color={featureColors[feature.palette].icon}
+                      filled={feature.palette === "brand"}
                     />
                   )}
                 </View>

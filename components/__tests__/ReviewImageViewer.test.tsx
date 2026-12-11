@@ -16,7 +16,7 @@ jest.mock("expo-image", () => {
   };
 });
 
-jest.mock("@expo/vector-icons", () => {
+jest.mock("@/components/shared/icons", () => {
   const React = jest.requireActual("react");
   return {
     Ionicons: (props: object) => React.createElement("Ionicons", props),

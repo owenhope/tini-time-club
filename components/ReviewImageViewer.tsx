@@ -7,7 +7,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { Image as ExpoImage } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { PinchGestureHandler, State } from "react-native-gesture-handler";
 import { makeStyles } from "@/theme";
 

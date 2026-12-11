@@ -30,6 +30,7 @@ jest.mock("@/components/shared", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
     Button: (props: object) => React.createElement("Button", props),
+    PassportIcon: (props: object) => React.createElement("PassportIcon", props),
     MartiniIcon: (props: object) => React.createElement("MartiniIcon", props),
   };
 });
@@ -64,9 +65,6 @@ jest.mock("expo-image", () => {
 });
 
 jest.mock("expo-status-bar", () => ({ StatusBar: () => null }));
-jest.mock("@expo/vector-icons", () => ({
-  MaterialCommunityIcons: () => null,
-}));
 
 describe("Welcome", () => {
   let renderer: ReactTestRenderer | undefined;

@@ -22,7 +22,7 @@ import BottomSheet, {
 import { useProfile } from "@/context/profile-context";
 import { useOpenProfile } from "@/hooks/useAppNavigation";
 import { formatRelativeDate } from "@/utils/helpers";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import ReportModal from "@/components/ReportModal";
 import { MemberAvatar, VerifiedName } from "@/components/shared";
 import AnalyticService from "@/services/analyticsService";

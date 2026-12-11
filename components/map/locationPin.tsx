@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Text, View } from "react-native";
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialIcons } from "@/components/shared/icons";
 import { MartiniIcon } from "@/components/shared";
 import { makeStyles, useTheme } from "@/theme";
 

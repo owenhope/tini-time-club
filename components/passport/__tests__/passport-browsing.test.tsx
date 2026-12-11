@@ -56,7 +56,7 @@ jest.mock("@/components/shared", () => ({
 jest.mock("@/components/passport/passport-stamp", () => ({
   PassportStamp: "PassportStamp",
 }));
-jest.mock("@expo/vector-icons", () => ({ Ionicons: "Ionicons" }));
+jest.mock("@/components/shared/icons", () => ({ Ionicons: "Ionicons" }));
 jest.mock("@/utils/native-tab-bar-insets", () => ({
   useNativeTabBarContentInset: () => 0,
 }));

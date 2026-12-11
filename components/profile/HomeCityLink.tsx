@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { useRouter } from "expo-router";
 import { getHomeCityCoordinates } from "@/services/homeCityService";
 import { cityLabel, type HomeCity } from "@/utils/homeCity";

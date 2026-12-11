@@ -1,6 +1,6 @@
 import React from "react";
 import { Alert, Platform } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { supabase } from "@/utils/supabase";
 import { AuthProviderButton } from "@/components/AuthProviderButton";

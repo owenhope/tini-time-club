@@ -1,6 +1,6 @@
 import React from "react";
 import { View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import AppText from "@/components/shared/AppText";
 import { makeStyles, useTheme } from "@/theme";
 

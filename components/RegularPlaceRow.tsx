@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { useRouter } from "expo-router";
 import type { ProfileRegularPlace } from "@/services/regularsService";
 import { formatCityRegion, stripNameFromAddress } from "@/utils/helpers";

@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { MartiniIcon, RatingPips } from "@/components/shared";
 import { makeStyles, useTheme } from "@/theme";
 import { formatCityRegion, stripNameFromAddress } from "@/utils/helpers";

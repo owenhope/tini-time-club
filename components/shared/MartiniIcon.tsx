@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import React, { memo } from "react";
 
 export interface MartiniIconProps {

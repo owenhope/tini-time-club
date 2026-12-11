@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { routes } from "@/utils/routes";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import AppHeader from "@/components/nav/AppHeader";
 import { Button, Input } from "@/components/shared";
 import { useAuth } from "@/hooks/useAuth";

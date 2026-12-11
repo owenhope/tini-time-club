@@ -7,7 +7,7 @@ import {
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { AppText } from "@/components/shared";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import ProfilePlaceList from "@/components/profile/profile-place-list";
 import ProfileEmptyState from "@/components/profile/profile-empty-state";
 import {

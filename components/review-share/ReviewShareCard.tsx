@@ -9,7 +9,7 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import { MartiniIcon, RatingPips } from "@/components/shared";
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialIcons } from "@/components/shared/icons";
 import type { Review } from "@/types/types";
 import { fontFaces, fonts, typography } from "@/theme";
 import { formatCityRegion, stripNameFromAddress } from "@/utils/helpers";

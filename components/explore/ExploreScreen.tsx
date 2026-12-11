@@ -2,7 +2,7 @@ import { useFocusEffect } from "expo-router";
 import AnalyticService from "@/services/analyticsService";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import AppHeader from "@/components/nav/AppHeader";
 import { SegmentedControl } from "@/components/shared";
 import ExploreLists from "@/components/explore/ExploreLists";

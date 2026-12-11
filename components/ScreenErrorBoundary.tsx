@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { View } from "react-native";
 import { useRouter, type ErrorBoundaryProps } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { AppText, Button } from "@/components/shared";
 import { makeStyles, useTheme } from "@/theme";
 import { reportError } from "@/utils/log";

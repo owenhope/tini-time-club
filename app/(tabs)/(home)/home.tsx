@@ -33,7 +33,7 @@ import {
   deleteReviewComment,
   setReviewLike,
 } from "@/utils/reviewCommentUpdates";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { AppText, Button } from "@/components/shared";
 import {
   PassportStamp,

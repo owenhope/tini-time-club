@@ -7,7 +7,7 @@ import {
   type TextInputProps,
   TouchableOpacity,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { makeStyles, useTheme } from "@/theme";
 import AppText from "./AppText";
 

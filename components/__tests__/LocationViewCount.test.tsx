@@ -16,7 +16,7 @@ jest.mock("expo-router", () => ({
     React.useEffect(effect, [effect]);
   },
 }));
-jest.mock("@expo/vector-icons", () => ({ Ionicons: "Ionicons" }));
+jest.mock("@/components/shared/icons", () => ({ Ionicons: "Ionicons" }));
 jest.mock("@/theme", () => ({
   makeStyles: () => () => ({}),
   useTheme: () => ({ colors: {} }),

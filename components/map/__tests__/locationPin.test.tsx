@@ -17,7 +17,7 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
   getItem: jest.fn(() => Promise.resolve(null)),
   setItem: jest.fn(() => Promise.resolve()),
 }));
-jest.mock("@expo/vector-icons", () => {
+jest.mock("@/components/shared/icons", () => {
   const ReactActual = jest.requireActual("react");
   return {
     MaterialIcons: (props: object) =>

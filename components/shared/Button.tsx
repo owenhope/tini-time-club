@@ -6,7 +6,7 @@ import {
   TextStyle,
   ActivityIndicator,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { PRESS_SCALE, makeStyles, useTheme } from "@/theme";
 import AppText, { type TypographyVariant } from "./AppText";
 

@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { makeStyles, useTheme } from "@/theme";
 import { useSelectionRowStyles } from "@/components/shared/selection-row-styles";
 import type { ExploreRegionState } from "@/hooks/useExploreRegion";

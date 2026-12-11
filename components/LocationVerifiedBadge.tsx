@@ -1,6 +1,6 @@
 import React from "react";
 import { Alert, Pressable, Text } from "react-native";
-import { MaterialIcons } from "@expo/vector-icons";
+import { MaterialIcons } from "@/components/shared/icons";
 import { makeStyles, useTheme } from "@/theme";
 
 export interface LocationVerifiedBadgeProps {

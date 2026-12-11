@@ -113,7 +113,7 @@ jest.mock("expo-haptics", () => ({
   ImpactFeedbackStyle: { Light: "light" },
 }));
 
-jest.mock("@expo/vector-icons", () => {
+jest.mock("@/components/shared/icons", () => {
   const ReactActual = jest.requireActual<typeof import("react")>("react");
   const { Text: RNText } =
     jest.requireActual<typeof import("react-native")>("react-native");

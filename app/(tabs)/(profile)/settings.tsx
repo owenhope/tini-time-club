@@ -9,7 +9,7 @@ import {
   Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { supabase } from "@/utils/supabase";
 import AnalyticService from "@/services/analyticsService";
 import { unregisterPushNotificationsAsync } from "@/services/pushNotificationService";

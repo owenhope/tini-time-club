@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, type StyleProp, type ViewStyle } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { PRESS_SCALE, makeStyles, useTheme } from "@/theme";
 import AppText from "./AppText";
 

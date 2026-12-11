@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { useLocalSearchParams } from "expo-router";
 import { formatCityRegion, stripNameFromAddress } from "@/utils/helpers";
 import { fetchVenueContact } from "@/services/placesService";

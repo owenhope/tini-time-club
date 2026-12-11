@@ -1,6 +1,6 @@
 import React, { type ReactNode } from "react";
 import { TextInput, TouchableOpacity, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { makeStyles, useTheme } from "@/theme";
 
 interface ExploreSearchAreaProps {

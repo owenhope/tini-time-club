@@ -26,7 +26,7 @@ import {
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useFonts } from "expo-font";
-import { DMMono_400Regular } from "@expo-google-fonts/dm-mono";
+import { DMMono_400Regular } from "@expo-google-fonts/dm-mono/400Regular";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as Linking from "expo-linking";

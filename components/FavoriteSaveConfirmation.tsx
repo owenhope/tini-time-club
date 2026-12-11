@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { Pressable, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { useRouter } from "expo-router";
 import { v4 as uuidv4 } from "uuid";
 import { AppText, Button } from "@/components/shared";

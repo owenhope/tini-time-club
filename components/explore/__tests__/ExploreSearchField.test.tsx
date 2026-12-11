@@ -9,7 +9,7 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
   setItem: jest.fn(() => Promise.resolve()),
 }));
 
-jest.mock("@expo/vector-icons", () => ({
+jest.mock("@/components/shared/icons", () => ({
   Ionicons: () => null,
 }));
 

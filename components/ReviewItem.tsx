@@ -7,7 +7,7 @@ import {
   type StyleProp,
   type TextStyle,
 } from "react-native";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@/components/shared/icons";
 import { Image as ExpoImage } from "expo-image";
 import { useRouter } from "expo-router";
 import { useProfile } from "@/context/profile-context";

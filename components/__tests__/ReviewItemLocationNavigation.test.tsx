@@ -75,7 +75,7 @@ jest.mock("expo-haptics", () => ({
   ImpactFeedbackStyle: { Medium: "medium" },
 }));
 jest.mock("expo-image", () => ({ Image: () => null }));
-jest.mock("@expo/vector-icons", () => ({
+jest.mock("@/components/shared/icons", () => ({
   Ionicons: () => null,
   MaterialIcons: () => null,
 }));

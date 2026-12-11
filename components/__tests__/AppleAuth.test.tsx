@@ -15,7 +15,7 @@ jest.mock("@/utils/supabase", () => ({
   supabase: { auth: { signInWithIdToken: jest.fn() } },
 }));
 jest.mock("@/services/analyticsService", () => ({ capture: jest.fn() }));
-jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
+jest.mock("@/components/shared/icons", () => ({ Ionicons: () => null }));
 jest.mock("@/components/AuthProviderButton", () => ({
   AuthProviderButton: () => null,
 }));

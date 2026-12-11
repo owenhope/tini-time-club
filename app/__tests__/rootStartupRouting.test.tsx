@@ -136,7 +136,7 @@ jest.mock("@/theme", () => ({
     setPreference: jest.fn(),
   }),
 }));
-jest.mock("@expo/vector-icons", () => ({
+jest.mock("@/components/shared/icons", () => ({
   Ionicons: () => null,
 }));
 jest.mock("@/utils/authDeepLink", () => ({
@@ -203,7 +203,7 @@ jest.mock("expo-font", () => ({
   useFonts: () => mockFontResult,
 }));
 jest.mock("../../assets/fonts/Figtree-Variable.ttf", () => 1);
-jest.mock("@expo-google-fonts/dm-mono", () => ({
+jest.mock("@expo-google-fonts/dm-mono/400Regular", () => ({
   DMMono_400Regular: {},
   DMMono_500Medium: {},
 }));

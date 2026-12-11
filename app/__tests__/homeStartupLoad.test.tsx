@@ -152,7 +152,7 @@ jest.mock("@/utils/log", () => ({
 jest.mock("expo-image", () => ({
   Image: { prefetch: jest.fn(async () => undefined) },
 }));
-jest.mock("@expo/vector-icons", () => ({
+jest.mock("@/components/shared/icons", () => ({
   Ionicons: () => null,
 }));
 jest.mock("bad-words", () => ({

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons } from "@/components/shared/icons";
 import { AppText, AvatarRing } from "@/components/shared";
 import { makeStyles, useTheme } from "@/theme";
 import { RANK_TIERS } from "@/utils/ranking";

@@ -9,7 +9,7 @@ import {
   Platform,
   ActionSheetIOS,
 } from "react-native";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons, MaterialIcons } from "@/components/shared/icons";
 import { PassportEntry } from "@/components/passport/passport-entry";
 import { supabase } from "@/utils/supabase";
 import { requestRatingAfterEngagement } from "@/services/ratingPrompt";

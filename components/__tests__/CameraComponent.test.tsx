@@ -48,7 +48,7 @@ jest.mock("expo-haptics", () => ({
   impactAsync: jest.fn(),
   ImpactFeedbackStyle: { Medium: "medium" },
 }));
-jest.mock("@expo/vector-icons", () => ({ Ionicons: () => null }));
+jest.mock("@/components/shared/icons", () => ({ Ionicons: () => null }));
 jest.mock("@/components/nav/AppHeader", () => () => null);
 jest.mock("@/utils/log", () => ({ reportError: jest.fn(), warn: jest.fn() }));
 
