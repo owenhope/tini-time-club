@@ -1,4 +1,4 @@
-import { isReviewWriteRejected } from "@/utils/reviewWrite";
+import { isWriteRejected } from "@/utils/writeRejection";
 import { getRankTier, type RankTier } from "@/utils/ranking";
 import { supabase } from "@/utils/supabase";
 import type { MentionSpan } from "@/types/types";
@@ -153,7 +153,7 @@ export async function publishReview(
       p_mentions: mentionPayload(caption.text, caption.mentions),
     });
     if (error) {
-      rejected = isReviewWriteRejected(error);
+      rejected = isWriteRejected(error);
       throw error;
     }
     if (caption.mentions.length) {

@@ -3,10 +3,7 @@ import "react-native-get-random-values";
 import React, { useState, useRef } from "react";
 import { View, Text, TouchableOpacity, Alert, ScrollView } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { File } from "expo-file-system";
-import * as ImageManipulator from "expo-image-manipulator";
-import { supabase } from "@/utils/supabase";
-import { decode } from "base64-arraybuffer";
+import { saveAvatar } from "@/services/avatarService";
 import { useProfile } from "@/context/profile-context";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { MartiniIcon } from "@/components/shared";
@@ -16,13 +13,11 @@ import {
   useFocusEffect,
   useLocalSearchParams,
 } from "expo-router";
-import { v4 as uuidv4 } from "uuid";
 import ProfileHeader from "@/components/ProfileHeader";
 import { PassportEntry } from "@/components/passport/passport-entry";
 import AppHeader from "@/components/nav/AppHeader";
 import { useCollapsibleHeader } from "@/hooks/useCollapsibleHeader";
 import ProfileBody from "@/components/profile/ProfileBody";
-import authCache from "@/utils/authCache";
 import databaseService from "@/services/databaseService";
 import AnalyticService from "@/services/analyticsService";
 import { HIT_SLOP, makeStyles, useTheme } from "@/theme";
@@ -153,104 +148,33 @@ const MemberProfile = () => {
   );
 
   const pickImage = async () => {
+    if (!profile || avatarLoading) return;
+    setAvatarError(null);
+    setAvatarLoading(true);
     try {
-      // Clear any previous errors
-      setAvatarError(null);
-      setAvatarLoading(true);
-
-      let result = await ImagePicker.launchImageLibraryAsync({
+      const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 1, // raw image quality
+        quality: 1,
       });
-
-      if (!result.canceled) {
-        const originalUri = result.assets[0].uri;
-
-        // 👉 Resize and compress
-        const manipResult = await ImageManipulator.manipulateAsync(
-          originalUri,
-          [{ resize: { width: 512 } }],
-          { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG }
-        );
-
-        const compressedUri = manipResult.uri;
-
-        const User = await authCache.getUser();
-        if (!User) {
-          setAvatarError("User not found");
-          setAvatarLoading(false);
-          return;
-        }
-
-        const base64 = await new File(compressedUri).base64();
-
-        const uniqueId = uuidv4();
-        const filePath = `${User.id}/avatar_${uniqueId}.jpg`;
-        const contentType = "image/jpeg";
-
-        // Upload new avatar
-        const { error: uploadError } = await supabase.storage
-          .from("avatars")
-          .upload(filePath, decode(base64), { contentType });
-
-        if (uploadError) {
-          reportError("Error uploading avatar:", uploadError);
-          setAvatarError(`Upload failed: ${uploadError.message}`);
-          setAvatarLoading(false);
-          return;
-        }
-
-        // Delete old avatar if one exists
-        if (profile?.avatar_url && profile.avatar_url !== filePath) {
-          await supabase.storage.from("avatars").remove([profile.avatar_url]);
-        }
-
-        // Get public URL
-        const { data: urlData } = supabase.storage
-          .from("avatars")
-          .getPublicUrl(filePath);
-
-        if (!urlData?.publicUrl) {
-          reportError("Error getting avatar public URL for", filePath);
-          setAvatarError("Couldn't finish uploading your photo.");
-          setAvatarLoading(false);
-          return;
-        }
-
-        // Update profile with new avatar path using context
-        const updateResult = await updateProfile({ avatar_url: filePath });
-
-        if (updateResult.error) {
-          reportError("Error updating profile:", updateResult.error);
-          const reason =
-            updateResult.error instanceof Error
-              ? updateResult.error.message
-              : String(updateResult.error);
-          setAvatarError(`Profile update failed: ${reason}`);
-          setAvatarLoading(false);
-          return;
-        }
-
-        // Force refresh profile from database
-        await refreshProfile();
-
-        // Clear review caches to ensure fresh avatar data in reviews
-        await databaseService.clearReviewCaches();
-
-        setAvatarError(null);
-        setAvatarLoading(false);
-
-        // Track avatar change event
-        AnalyticService.capture("change_avatar", {});
-      } else {
-        setAvatarLoading(false);
-      }
-    } catch (err) {
-      reportError("Unexpected error uploading avatar:", err);
-      setAvatarError("Couldn't upload your photo. Please try again.");
+      if (result.canceled) return;
+      await saveAvatar({ profile, uri: result.assets[0].uri, updateProfile });
+    } catch (error) {
+      reportError("Could not save avatar", error);
+      setAvatarError(
+        "Couldn't confirm your photo change. Check your profile and try again."
+      );
+      return;
+    } finally {
       setAvatarLoading(false);
+    }
+
+    void AnalyticService.capture("change_avatar", {});
+    try {
+      await databaseService.clearReviewCaches();
+    } catch (error) {
+      reportError("Could not refresh reviews after avatar change", error);
     }
   };
 

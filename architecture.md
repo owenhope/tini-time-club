@@ -386,6 +386,12 @@ Storage paths are not presentation URLs. Services hydrate paths into signed or
 public delivery URLs at the appropriate seam. Keep that conversion out of
 individual screens so caching and expiration behavior stay consistent.
 
+Profile editing and onboarding share `avatarService`. Each upload gets a fresh
+path. The profile write checks the member ID and previous avatar path together.
+Only a confirmed replacement retires the old file. A rejected write can discard
+the new upload. An uncertain response retains both files and the profile
+provider reloads the stored path. Cleanup failures do not undo a saved photo.
+
 ### Edge Functions
 
 Edge Functions handle server-only integrations and controlled gateways,

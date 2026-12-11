@@ -20,14 +20,10 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import * as ImageManipulator from "expo-image-manipulator";
-import { File } from "expo-file-system";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { decode } from "base64-arraybuffer";
 import { getUsernameError } from "@/utils/username";
-import { v4 as uuidv4 } from "uuid";
 import {
   AppText,
   Avatar,
@@ -36,6 +32,7 @@ import {
   Input,
 } from "@/components/shared";
 import AppHeader from "@/components/nav/AppHeader";
+import { saveAvatar } from "@/services/avatarService";
 import { useProfile } from "@/context/profile-context";
 import { deleteCurrentAccount } from "@/services/accountService";
 import AnalyticService from "@/services/analyticsService";
@@ -261,24 +258,6 @@ export default function Onboarding() {
     }
   }, []);
 
-  const uploadAvatar = useCallback(async () => {
-    if (!avatarUri || !profile) return null;
-
-    const manipResult = await ImageManipulator.manipulateAsync(
-      avatarUri,
-      [{ resize: { width: 512 } }],
-      { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG }
-    );
-    const filePath = `${profile.id}/avatar_${uuidv4()}.jpg`;
-    const base64 = await new File(manipResult.uri).base64();
-    const { error } = await supabase.storage
-      .from("avatars")
-      .upload(filePath, decode(base64), { contentType: "image/jpeg" });
-
-    if (error) throw error;
-    return filePath;
-  }, [avatarUri, profile]);
-
   const saveProfile = useCallback(async () => {
     if (isDevelopmentPreview) {
       setStep(2);
@@ -287,7 +266,6 @@ export default function Onboarding() {
     if (!profile || saving || usernameStatus !== "available") return;
 
     void AnalyticService.capture("onboarding_profile_save_started");
-    let uploadedAvatarPath: string | null = null;
     setSaving(true);
     try {
       if (!(await usernameIsAvailable())) {
@@ -295,31 +273,18 @@ export default function Onboarding() {
         return;
       }
 
-      uploadedAvatarPath = await uploadAvatar();
-      const result = await updateProfile({
-        username: username.trim(),
-        ...(uploadedAvatarPath
-          ? { avatar_url: uploadedAvatarPath }
-          : undefined),
-      });
-      if (result.error) throw result.error;
-      void AnalyticService.capture("onboarding_profile_saved");
-
-      if (
-        uploadedAvatarPath &&
-        profile.avatar_url &&
-        profile.avatar_url !== uploadedAvatarPath
-      ) {
-        const { error: removeError } = await supabase.storage
-          .from("avatars")
-          .remove([profile.avatar_url]);
-        if (removeError) {
-          reportError(
-            "Error removing previous onboarding avatar:",
-            removeError
-          );
-        }
+      if (avatarUri) {
+        await saveAvatar({
+          profile,
+          uri: avatarUri,
+          username: username.trim(),
+          updateProfile,
+        });
+      } else {
+        const result = await updateProfile({ username: username.trim() });
+        if (result.error) throw result.error;
       }
+      void AnalyticService.capture("onboarding_profile_saved");
 
       if (profile.eula_accepted) {
         const pending = await consumePendingMembershipReturn().catch(
@@ -331,14 +296,6 @@ export default function Onboarding() {
       }
     } catch (error) {
       void AnalyticService.capture("onboarding_profile_save_failed");
-      if (uploadedAvatarPath) {
-        const { error: cleanupError } = await supabase.storage
-          .from("avatars")
-          .remove([uploadedAvatarPath]);
-        if (cleanupError) {
-          reportError("Error cleaning up onboarding avatar:", cleanupError);
-        }
-      }
       reportError("Error saving onboarding profile:", error);
       Alert.alert(
         "Profile unavailable",
@@ -352,7 +309,7 @@ export default function Onboarding() {
     profile,
     router,
     saving,
-    uploadAvatar,
+    avatarUri,
     updateProfile,
     username,
     usernameIsAvailable,

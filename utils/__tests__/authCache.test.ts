@@ -1,3 +1,4 @@
+import { AvatarConflictError } from "@/utils/writeRejection";
 import { requestPassportReconciliation } from "@/utils/passport-reconciliation-events";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "@/utils/supabase";
@@ -331,4 +332,44 @@ it("requests First Steps reconciliation only after a successful profile save", a
   single.mockResolvedValueOnce({ data: null, error: { message: "offline" } });
   await authCache.updateProfile({ bio: "Other" });
   expect(requestPassportReconciliation).toHaveBeenCalledTimes(1);
+});
+
+describe("conditional avatar updates", () => {
+  it.each([null, "u1/old.jpg"])(
+    "checks the prior path %p and treats stale saves as conflicts",
+    async (avatar_url) => {
+      signInAs("u1");
+      const query = {
+        update: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        is: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        maybeSingle: jest
+          .fn()
+          .mockResolvedValue({ status: 200, data: null, error: null }),
+      };
+      from.mockReturnValue(query);
+      const result = await authCache.updateProfile(
+        { avatar_url: "u1/new.jpg" },
+        { id: "u1", avatar_url }
+      );
+      expect(query.eq).toHaveBeenCalledWith("id", "u1");
+      expect(avatar_url === null ? query.is : query.eq).toHaveBeenCalledWith(
+        "avatar_url",
+        avatar_url
+      );
+      expect(result.error).toBeInstanceOf(AvatarConflictError);
+      expect(requestPassportReconciliation).not.toHaveBeenCalled();
+    }
+  );
+
+  it("never writes an old account's avatar to a new account", async () => {
+    signInAs("u2");
+    const result = await authCache.updateProfile(
+      { avatar_url: "u1/new.jpg" },
+      { id: "u1", avatar_url: null }
+    );
+    expect(result.error).toBe("Profile session changed");
+    expect(from).not.toHaveBeenCalled();
+  });
 });

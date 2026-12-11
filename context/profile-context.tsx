@@ -236,12 +236,19 @@ export const ProfileProvider = ({
     async (updates: Partial<Profile>): Promise<ProfileResult> => {
       if (!profile) return {};
 
-      const result = await authCache.updateProfile(updates);
+      const savingAvatar = typeof updates.avatar_url === "string";
+      const result = await authCache.updateProfile(
+        updates,
+        savingAvatar ? profile : undefined
+      );
 
       if (result.error) {
         reportError("Error updating profile:", result.error);
         if (isAccountGoneError(result.error)) {
           await handleAccountGone();
+        } else if (savingAvatar) {
+          await authCache.clearProfileCache();
+          await fetchProfile();
         }
         return { error: result.error };
       }
@@ -249,7 +256,7 @@ export const ProfileProvider = ({
       setProfile(normalizeProfile(result.data));
       return { data: result.data };
     },
-    [profile, handleAccountGone]
+    [profile, handleAccountGone, fetchProfile]
   );
 
   const refreshProfile = useCallback(async () => {

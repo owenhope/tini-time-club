@@ -1,4 +1,4 @@
-import { isReviewWriteRejected } from "@/utils/reviewWrite";
+import { isWriteRejected } from "@/utils/writeRejection";
 import type { MentionSpan } from "@/types/types";
 import type { ReviewUpdates } from "@/services/databaseService";
 import type {
@@ -142,7 +142,7 @@ export async function submitEditedReview(
       input.originalImagePath
     );
   } catch (error) {
-    if (uploadedImagePath && (!writeStarted || isReviewWriteRejected(error))) {
+    if (uploadedImagePath && (!writeStarted || isWriteRejected(error))) {
       await dependencies.removeImage(uploadedImagePath);
     }
     throw error;

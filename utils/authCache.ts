@@ -1,3 +1,5 @@
+import type { Profile } from "@/types/types";
+import { AvatarConflictError } from "@/utils/writeRejection";
 import { normalizeProfile } from "@/utils/normalizeProfile";
 import { requestPassportReconciliation } from "@/utils/passport-reconciliation-events";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -166,7 +168,10 @@ class AuthCache {
   /**
    * Update profile in the database and refresh the cache
    */
-  async updateProfile(updates: any): Promise<{ data?: any; error?: any }> {
+  async updateProfile(
+    updates: Partial<Profile> & { eula_accepted_at?: string },
+    expectedAvatar?: Pick<Profile, "id" | "avatar_url">
+  ): Promise<{ data?: any; error?: any }> {
     const generation = this.cacheGeneration;
     try {
       const user = await this.getUser();
@@ -175,12 +180,25 @@ class AuthCache {
         return { error: "No profile to update" };
       }
 
-      const { data, error } = await supabase
+      if (expectedAvatar && expectedAvatar.id !== profileId) {
+        return { error: "Profile session changed" };
+      }
+      const query = supabase
         .from("profiles")
         .update(updates)
-        .eq("id", profileId)
-        .select()
-        .single();
+        .eq("id", profileId);
+      if (expectedAvatar) {
+        if (expectedAvatar.avatar_url == null) query.is("avatar_url", null);
+        else query.eq("avatar_url", expectedAvatar.avatar_url);
+      }
+      // Zero rows on a conditional write can mean a newer photo won.
+      // Do not turn that into the missing-account error from single().
+      const { data, error, status } = expectedAvatar
+        ? await query.select().maybeSingle()
+        : await query.select().single();
+      if (expectedAvatar && status === 200 && !error && data === null) {
+        return { error: new AvatarConflictError() };
+      }
 
       if (error) {
         reportError("Error updating profile:", error);

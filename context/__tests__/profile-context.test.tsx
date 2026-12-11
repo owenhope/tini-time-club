@@ -18,6 +18,7 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 const mockReplace = jest.fn();
 const mockRouter = { replace: mockReplace };
 const mockGetProfile = jest.fn();
+const mockUpdateProfile = jest.fn();
 const mockGetUser = jest.fn();
 const mockInvalidateCache = jest.fn();
 const mockClearProfileCache = jest.fn();
@@ -45,6 +46,7 @@ jest.mock("@/utils/authCache", () => ({
   __esModule: true,
   default: {
     getProfile: (...args: unknown[]) => mockGetProfile(...args),
+    updateProfile: (...args: unknown[]) => mockUpdateProfile(...args),
     getUser: (...args: unknown[]) => mockGetUser(...args),
     invalidateCache: (...args: unknown[]) => mockInvalidateCache(...args),
     clearProfileCache: (...args: unknown[]) => mockClearProfileCache(...args),
@@ -117,6 +119,27 @@ describe("ProfileProvider profile failures", () => {
       await Promise.resolve();
     });
   };
+
+  it("checks the previous avatar and reloads the stored path after a lost response", async () => {
+    const old = { ...signedInUser, username: "olive", avatar_url: "old.jpg" };
+    mockGetProfile.mockResolvedValue(old);
+    await renderProvider();
+
+    const updates = { avatar_url: "new.jpg" };
+    mockUpdateProfile.mockResolvedValueOnce({ error: new Error("timeout") });
+    mockGetProfile.mockResolvedValue({ ...old, ...updates });
+    await act(async () => {
+      await latestContext!.updateProfile(updates);
+    });
+
+    expect(mockUpdateProfile).toHaveBeenCalledWith(
+      updates,
+      expect.objectContaining({ id: old.id, avatar_url: old.avatar_url })
+    );
+    expect(mockClearProfileCache).toHaveBeenCalled();
+    expect(latestContext?.profile?.avatar_url).toBe("new.jpg");
+    expect(mockSignOut).not.toHaveBeenCalled();
+  });
 
   it("keeps the session when a profile read fails transiently", async () => {
     mockSingle.mockResolvedValue({

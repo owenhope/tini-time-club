@@ -1,5 +1,5 @@
 // Only an explicit transaction rejection proves the upload is unused.
-export function isReviewWriteRejected(error: unknown): boolean {
+export function isWriteRejected(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&
@@ -7,4 +7,10 @@ export function isReviewWriteRejected(error: unknown): boolean {
     typeof error.code === "string" &&
     /^(22...|23...|42501|PT409|P0001)$/.test(error.code)
   );
+}
+
+export class AvatarConflictError extends Error {
+  constructor() {
+    super("Your profile changed. Please choose your photo again.");
+  }
 }
