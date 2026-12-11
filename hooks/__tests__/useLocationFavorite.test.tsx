@@ -18,7 +18,13 @@ const mockClaim = jest.fn();
 const mockCapture = jest.fn();
 let mockComplete = true;
 jest.mock("@/services/venueSaveJourney", () => ({
-  claimVenueSave: (...args: unknown[]) => mockClaim(...args),
+  resumeVenueSave: async (
+    id: string,
+    save: (intent: typeof journey) => Promise<boolean>
+  ) => {
+    const intent = await mockClaim(id);
+    return intent && (await save(intent)) ? intent : null;
+  },
   parseVenueJourney: jest.requireActual(
     "../../supabase/functions/_shared/venueJourney"
   ).parseVenueJourney,
@@ -202,8 +208,8 @@ it("shows a retry path after a failed resumed save", async () => {
   expect(latest.needsRetry).toBe(true);
   expect(latest.confirmation).toBeNull();
   expect(alert).toHaveBeenCalled();
-  await act(async () => latest.toggle()); // reload confirmed state
-  await act(async () => latest.toggle()); // explicit retry
+  mockClaim.mockResolvedValueOnce(journey);
+  await act(async () => latest.toggle()); // retry the retained save
   expect(mockSave).toHaveBeenLastCalledWith("1", true, journey);
   expect(latest.saved).toBe(true);
 });

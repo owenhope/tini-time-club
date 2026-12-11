@@ -15,7 +15,7 @@ import { requestRatingAfterEngagement } from "@/services/ratingPrompt";
 
 import { v4 as uuidv4 } from "uuid";
 import {
-  claimVenueSave,
+  resumeVenueSave,
   parseVenueJourney,
   type VenueJourney,
 } from "@/services/venueSaveJourney";
@@ -73,24 +73,28 @@ export function useLocationFavorite(
     const known = knownFavorite(memberId, id);
     setState({ key, saved: known, busy: known == null });
     try {
-      const resumed = readyToResume ? await claimVenueSave(id) : null;
+      const resumed = readyToResume
+        ? await resumeVenueSave(id, async (intent) => {
+            if (request !== epoch.current) return false;
+            recoveredJourney.current = { memberId, journey: intent };
+            void AnalyticService.capture("venue_save_resumed", intent);
+            try {
+              return await setLocationFavorite(id, true, intent);
+            } catch (error) {
+              if (request === epoch.current)
+                Alert.alert(
+                  "Couldn’t save this place",
+                  "You’re signed in. Tap Retry to save again."
+                );
+              throw error;
+            }
+          })
+        : null;
       if (request !== epoch.current) return;
-      let saved: boolean;
-      if (resumed) {
-        recoveredJourney.current = { memberId, journey: resumed };
-        void AnalyticService.capture("venue_save_resumed", resumed);
-        try {
-          saved = await setLocationFavorite(id, true, resumed);
-          if (request === epoch.current && saved)
-            setConfirmation({ key, journey: resumed, requestRating: false });
-        } catch (error) {
-          Alert.alert(
-            "Couldn’t save this place",
-            "You’re signed in. Tap Save again to retry."
-          );
-          throw error;
-        }
-      } else saved = await getLocationFavorite(id);
+      const saved = resumed ? true : await getLocationFavorite(id);
+      if (request !== epoch.current) return;
+      if (resumed)
+        setConfirmation({ key, journey: resumed, requestRating: false });
       rememberFavorite(memberId, id, saved);
       if (request === epoch.current) setState({ key, saved, busy: false });
     } catch {

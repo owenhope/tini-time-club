@@ -201,12 +201,9 @@ client-reported attribution, not verified acquisition or deferred install linkin
 The membership gate persists a save only when the visitor chooses to continue.
 `venueSaveJourney` stores it independently of the consumed navigation return,
 with the same 30-minute expiry. Once the matching venue is focused and onboarding
-is complete, the favorite hook claims the intent once and explicitly saves
-`true` through the existing authenticated RPC. An existing favorite is never
-removed. Sign-out clears the intent. A failed resumed write shows a retry message;
-manual retries in that screen retain the original journey. Closing the app after
-claim but before the write completes can lose automatic recovery; re-opening does
-not silently replay an already-consumed action.
+is complete, the favorite hook serializes explicit saves of `true` through the
+authenticated RPC. A confirmed save clears only the matching intent. Interrupted
+or failed saves can retry on focus until expiry. Sign-out clears the intent.
 
 Track `venue_viewed` → `venue_save_requested` → `membership_auth_started` →
 `auth_signup`/`auth_login` → `onboarding_completed` (new/incomplete profiles) →

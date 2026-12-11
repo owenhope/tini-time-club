@@ -11,7 +11,7 @@ jest.mock("expo-secure-store", () => ({
 import {
   rememberVenueSave,
   pendingVenueSave,
-  claimVenueSave,
+  resumeVenueSave,
   clearVenueSave,
   parseVenueJourney,
 } from "../venueSaveJourney";
@@ -24,11 +24,11 @@ beforeEach(() => mockStorage.clear());
 afterEach(() => jest.restoreAllMocks());
 it("persists only a valid save and claims only the matching venue once", async () => {
   await rememberVenueSave(journey);
-  expect(await claimVenueSave("43")).toBeNull();
+  expect(await resumeVenueSave("43", async () => true)).toBeNull();
   expect(await pendingVenueSave()).toEqual(journey);
   const claims = await Promise.all([
-    claimVenueSave("42"),
-    claimVenueSave("42"),
+    resumeVenueSave("42", async () => true),
+    resumeVenueSave("42", async () => true),
   ]);
   expect(claims.filter(Boolean)).toEqual([journey]);
   expect(await pendingVenueSave()).toBeNull();
@@ -37,7 +37,7 @@ it("expires abandoned saves and clears them on signout", async () => {
   const now = jest.spyOn(Date, "now").mockReturnValue(10000000);
   await rememberVenueSave(journey);
   now.mockReturnValue(10000000 + 31 * 60000);
-  expect(await claimVenueSave("42")).toBeNull();
+  expect(await resumeVenueSave("42", async () => true)).toBeNull();
   await rememberVenueSave(journey);
   await clearVenueSave();
   expect(await pendingVenueSave()).toBeNull();
@@ -58,5 +58,25 @@ it("rejects malformed context and strips arbitrary private properties", () => {
 it("retains Golden Glass attribution through persisted signup recovery", async () => {
   const golden = { ...journey, journeySource: "golden_glass" as const };
   await rememberVenueSave(golden);
-  expect(await claimVenueSave("42")).toEqual(golden);
+  expect(await resumeVenueSave("42", async () => true)).toEqual(golden);
+});
+
+it("retains interrupted and failed saves and protects a newer intent", async () => {
+  await rememberVenueSave(journey);
+  await resumeVenueSave("42", async () => false);
+  await expect(
+    resumeVenueSave("42", async () => {
+      throw new Error("offline");
+    })
+  ).rejects.toThrow("offline");
+  expect(await pendingVenueSave()).toEqual(journey);
+  const newer = {
+    ...journey,
+    journeyId: "ac100000-0000-4000-8000-000000000002",
+  };
+  await resumeVenueSave("42", async () => {
+    await rememberVenueSave(newer);
+    return true;
+  });
+  expect(await pendingVenueSave()).toEqual(newer);
 });

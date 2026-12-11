@@ -10,13 +10,22 @@ export {
 const KEY = "ttc.pending-venue-save.v1";
 const TTL = 30 * 60 * 1000;
 let claimQueue: Promise<unknown> = Promise.resolve();
+let storageQueue: Promise<unknown> = Promise.resolve();
+
+function changeIntent(operation: () => Promise<void>) {
+  const change = storageQueue.then(operation);
+  storageQueue = change.catch(() => undefined);
+  return change;
+}
 
 export async function rememberVenueSave(journey: VenueJourney): Promise<void> {
   const validated = parseVenueJourney(journey);
   if (!validated) throw new Error("Invalid venue save");
-  await SecureStore.setItemAsync(
-    KEY,
-    JSON.stringify({ ...validated, savedAt: Date.now() })
+  await changeIntent(() =>
+    SecureStore.setItemAsync(
+      KEY,
+      JSON.stringify({ ...validated, savedAt: Date.now() })
+    )
   );
 }
 export async function pendingVenueSave(): Promise<VenueJourney | null> {
@@ -36,15 +45,23 @@ export async function pendingVenueSave(): Promise<VenueJourney | null> {
   }
 }
 export async function clearVenueSave(): Promise<void> {
-  await SecureStore.deleteItemAsync(KEY);
+  await changeIntent(() => SecureStore.deleteItemAsync(KEY));
 }
-/** Claim before writing: remounts cannot repeat a successful save or undo a later removal.
- * Failed writes use the ordinary, visible retry control rather than replaying in the background. */
-export function claimVenueSave(venueId: string): Promise<VenueJourney | null> {
+/** Serialize resumptions, but never hold the storage queue during a network
+ * write. A late response must not clear a newer intent. */
+export function resumeVenueSave(
+  venueId: string,
+  save: (journey: VenueJourney) => Promise<boolean>
+): Promise<VenueJourney | null> {
   const result = claimQueue.then(async () => {
+    await storageQueue;
     const journey = await pendingVenueSave();
-    if (!journey || journey.venueId !== venueId) return null;
-    await clearVenueSave();
+    if (!journey || journey.venueId !== venueId || !(await save(journey)))
+      return null;
+    await changeIntent(async () => {
+      if ((await pendingVenueSave())?.journeyId === journey.journeyId)
+        await SecureStore.deleteItemAsync(KEY);
+    });
     return journey;
   });
   claimQueue = result.catch(() => null);
