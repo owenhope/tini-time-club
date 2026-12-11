@@ -1,4 +1,6 @@
 BEGIN;
+-- Hosted development installs PostGIS in gis. Keep fixture resolution local to this test.
+SET LOCAL search_path = public, extensions, gis;
 SELECT plan(7);
 
 SELECT ok(
