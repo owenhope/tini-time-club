@@ -24,5 +24,10 @@ admin/coverage
 next-env.d.ts
 .DS_Store
 
-# Generated local screenshot artifacts.
-scripts/screenshots/output
+# Root-level native assets and campaign exports are outside the Next.js app.
+# Anchor these paths so the admin marketing routes and build scripts stay in.
+/app-store-designs/
+/assets/
+/marketing/
+/output/
+/scripts/screenshots/

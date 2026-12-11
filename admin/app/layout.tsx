@@ -1,10 +1,6 @@
-import AdminActionNotice from "@/components/AdminActionNotice";
-import AdminUsageTracker from "@/components/AdminUsageTracker";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Suspense } from "react";
 import { siteDescription, siteShareImage, siteTitle } from "@/lib/seo";
-import AdminNavigationProgress from "@/components/AdminNavigationProgress";
 import MetaPixel from "@/components/MetaPixel";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 import MetricoolTracker from "@/components/MetricoolTracker";
@@ -100,11 +96,6 @@ export default function RootLayout({
     >
       <body className="min-h-full bg-stone-50 text-stone-900">
         {children}
-        <Suspense>
-          <AdminNavigationProgress />
-          <AdminUsageTracker />
-          <AdminActionNotice />
-        </Suspense>
         <MetaPixel />
         <GoogleAnalytics />
         <MetricoolTracker />

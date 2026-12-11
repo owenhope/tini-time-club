@@ -39,6 +39,27 @@ The runners can also be invoked separately with `test:node` and `test:unit`.
 Type checking and linting remain `npm --prefix admin run typecheck` and
 `npm --prefix admin run lint`.
 
+## Website caching and database rollout
+
+Public city guide lists and Golden Glass rankings share a server cache tag.
+Admin edits to locations, regions and ranking snapshots expire it. Database-only
+publications such as the weekly job rely on 60-second background revalidation.
+The first request after that window can see the prior snapshot. Venue and
+review pages keep request-scoped reads for privacy checks and signed photos.
+The sitemap stays dynamic so moderation changes affect the next request.
+
+Two additive, service-role-only RPCs reduce data transfer and round trips.
+
+- `20261211230000_public_venue_sitemap.sql` returns one row per venue with the
+  newest visible review timestamp. Check `/sitemap.xml` after a privacy change.
+- `20261211231000_admin_member_summary.sql` reads Members totals and all four
+  Passport tiers together. Compare the header and tiers on `/admin/users`
+  with and without a search. They should remain global.
+
+Each page retains its prior reads for a missing RPC (PGRST202). Other errors
+surface normally. Follow the repository's target and migration checks for
+each environment. An app rollback can leave these read-only RPCs in place.
+
 ## Auth model (deliberately minimal)
 
 One shared password (`ADMIN_PASSWORD`) exchanged for a 7-day HMAC-signed
@@ -213,6 +234,11 @@ selected date window. Engagement rate is lifetime interactions divided by reach;
 zero or unavailable reach leaves the rate unavailable. Paid/boosted counts may
 differ from the combined Instagram UI. Posts with failed insights retain their
 available public likes/comments and show dashes for unavailable values.
+
+The account snapshot and post report render independently. Successful reports
+revalidate after five minutes, keyed by account, API version and UTC period.
+Partial post reports can include unavailable metrics until the next refresh.
+Post retrieval has a 45-second overall deadline.
 
 The post reader scans at most 500 recent media objects and displays at most 100
 matching posts, with a visible truncation notice. It fetches insights with bounded
