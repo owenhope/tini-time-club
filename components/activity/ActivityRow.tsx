@@ -128,7 +128,7 @@ const ActivityRow: React.FC<ActivityRowProps> = ({
     );
   };
 
-  const imageUri = "review" in row ? row.review.imageUrl : null;
+  const review = "review" in row ? row.review : null;
   return (
     <Pressable
       onPress={onPress}
@@ -172,7 +172,7 @@ const ActivityRow: React.FC<ActivityRowProps> = ({
           compact
           onPress={() => void runFollowBack()}
         />
-      ) : imageUri ? (
+      ) : review?.imageUrl ? (
         <Pressable
           onPress={handleReviewPress}
           accessibilityRole="link"
@@ -180,7 +180,9 @@ const ActivityRow: React.FC<ActivityRowProps> = ({
           hitSlop={6}
         >
           <ExpoImage
-            source={{ uri: imageUri }}
+            source={{ uri: review.imageUrl, cacheKey: review.imageCacheKey }}
+            cachePolicy="memory-disk"
+            recyclingKey={review.imageCacheKey ?? review.imageUrl}
             style={styles.thumbnail}
             contentFit="cover"
             transition={fadeIn(120)}

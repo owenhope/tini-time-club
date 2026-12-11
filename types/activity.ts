@@ -24,6 +24,7 @@ export interface ActivityReview {
   id: string;
   imagePath: string | null;
   imageUrl: string | null;
+  imageCacheKey?: string;
   locationId: string | null;
 }
 

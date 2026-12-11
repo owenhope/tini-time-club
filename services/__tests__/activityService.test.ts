@@ -1,3 +1,4 @@
+import imageCache from "@/utils/imageCache";
 const mockRpc = jest.fn();
 const mockChannel = jest.fn();
 const mockChannelOn = jest.fn();
@@ -79,7 +80,7 @@ describe("activityService", () => {
       error: null,
     });
 
-    await expect(fetchActivityPage()).resolves.toEqual(
+    await expect(fetchActivityPage("viewer")).resolves.toEqual(
       expect.objectContaining({
         events: [
           expect.objectContaining({
@@ -119,7 +120,7 @@ describe("activityService", () => {
         },
         error: null,
       });
-      const page = await fetchActivityPage();
+      const page = await fetchActivityPage("viewer");
       expect(page.events[0]).toMatchObject({
         body: "olive liked your review.",
         data: { reviewId: 42 },
@@ -159,7 +160,7 @@ describe("activityService", () => {
         },
         error: null,
       });
-      const page = await fetchActivityPage();
+      const page = await fetchActivityPage("viewer");
       expect(page.events).toHaveLength(1);
       expect(page.events[0]).toMatchObject({
         actor: null,
@@ -188,7 +189,7 @@ describe("activityService", () => {
       },
       error: null,
     });
-    const page = await fetchActivityPage();
+    const page = await fetchActivityPage("viewer");
     expect(page.events[0].actor).toEqual({
       id: "actor-1",
       username: "Someone",
@@ -222,4 +223,40 @@ describe("activityService", () => {
 
     expect(onChange).toHaveBeenCalledTimes(1);
   });
+});
+
+it("shares feed cache keys only for signed Activity photos belonging to the same viewer", async () => {
+  const getUrls = jest.mocked(imageCache.getReviewImageUrls);
+  getUrls.mockClear();
+  getUrls
+    .mockResolvedValueOnce({ "a.jpg": "signed-1" })
+    .mockResolvedValueOnce({ "a.jpg": "signed-2" });
+  const reviews = [
+    { id: "1", imagePath: "a.jpg" },
+    { id: "2", imagePath: "absent.jpg" },
+    { id: "3", imagePath: "other.jpg", imageUrl: "supplied" },
+    { id: "1", imagePath: "a.jpg" },
+  ];
+  mockRpc.mockResolvedValue({
+    data: {
+      events: reviews.map((review, id) => ({
+        id: String(id),
+        kind: "review_liked",
+        createdAt: "2026-12-01",
+        review,
+      })),
+    },
+  });
+  const first = await fetchActivityPage("one");
+  const next = await fetchActivityPage("two");
+  expect(getUrls).toHaveBeenCalledWith(["a.jpg", "absent.jpg"]);
+  expect(first.events[0].review).toMatchObject({
+    imageUrl: "signed-1",
+    imageCacheKey: "review-v1:one:a.jpg",
+  });
+  expect(first.events[1].review?.imageUrl).toBeNull();
+  expect(first.events[1].review?.imageCacheKey).toBeUndefined();
+  expect(first.events[2].review?.imageUrl).toBe("supplied");
+  expect(first.events[2].review?.imageCacheKey).toBeUndefined();
+  expect(next.events[0].review?.imageCacheKey).toBe("review-v1:two:a.jpg");
 });

@@ -79,7 +79,7 @@ export function useActivityFeed(): ActivityFeed {
       const profileRequestVersion = profileRequestVersionRef.current;
       if (showRefreshIndicator) setRefreshing(true);
       try {
-        const page = await fetchActivityPage(null, 30);
+        const page = await fetchActivityPage(profileId);
         if (
           !mountedRef.current ||
           token !== refreshTokenRef.current ||
@@ -153,7 +153,7 @@ export function useActivityFeed(): ActivityFeed {
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const page = await fetchActivityPage(cursor, 30);
+      const page = await fetchActivityPage(profileId, cursor);
       if (
         !mountedRef.current ||
         profileRequestVersion !== profileRequestVersionRef.current ||

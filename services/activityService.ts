@@ -1,3 +1,4 @@
+import { hydrateReviewImage } from "@/utils/hydrateReviewImage";
 import { decodeMemberSummary } from "@/utils/memberSummary";
 import imageCache from "@/utils/imageCache";
 import { supabase } from "@/utils/supabase";
@@ -92,34 +93,40 @@ const decodeEvent = (value: unknown): ActivityEvent | null => {
 };
 
 const hydrateReviewImages = async (
-  events: ActivityEvent[]
+  events: ActivityEvent[],
+  viewerId: string
 ): Promise<ActivityEvent[]> => {
   const imagePaths = [
     ...new Set(
       events
-        .map((event) => event.review?.imagePath)
+        .map((event) =>
+          event.review?.imageUrl ? null : event.review?.imagePath
+        )
         .filter((path): path is string => Boolean(path))
     ),
   ];
   if (!imagePaths.length) return events;
   const imageUrls = await imageCache.getReviewImageUrls(imagePaths);
   return events.map((event) => {
-    if (!event.review) return event;
+    const review = event.review;
+    if (!review?.imagePath || review.imageUrl) return event;
+    const image = hydrateReviewImage(review.imagePath, imageUrls, viewerId);
+    if (!image.imageCacheKey) return event;
     return {
       ...event,
       review: {
-        ...event.review,
-        imageUrl:
-          event.review.imageUrl ??
-          (event.review.imagePath
-            ? (imageUrls[event.review.imagePath] ?? null)
-            : null),
+        ...review,
+        imageUrl: image.image_url,
+        imageCacheKey: image.imageCacheKey,
       },
     };
   });
 };
 
-const decodePage = async (value: unknown): Promise<ActivityPage> => {
+const decodePage = async (
+  value: unknown,
+  viewerId: string
+): Promise<ActivityPage> => {
   const payload = isRecord(value) ? value : {};
   const rawEvents = Array.isArray(payload.events) ? payload.events : [];
   const decodedEvents = rawEvents
@@ -138,7 +145,7 @@ const decodePage = async (value: unknown): Promise<ActivityPage> => {
   const snapshotAt =
     stringOrNull(payload.snapshotAt) ?? new Date().toISOString();
   return {
-    events: await hydrateReviewImages(decodedEvents),
+    events: await hydrateReviewImages(decodedEvents, viewerId),
     nextCursor,
     hasMore: payload.hasMore === true,
     snapshotAt,
@@ -146,6 +153,7 @@ const decodePage = async (value: unknown): Promise<ActivityPage> => {
 };
 
 export async function fetchActivityPage(
+  viewerId: string,
   cursor: ActivityCursor | null = null,
   limit = 30
 ): Promise<ActivityPage> {
@@ -155,7 +163,7 @@ export async function fetchActivityPage(
     p_limit: limit,
   });
   if (error) throw error;
-  return decodePage(data);
+  return decodePage(data, viewerId);
 }
 
 export async function fetchUnseenActivityCount(): Promise<number> {
