@@ -1,3 +1,4 @@
+import DeferredVenuePhoto from "@/components/DeferredVenuePhoto";
 import {
   formatCityRegion,
   formatRating,
@@ -196,7 +197,18 @@ export default function LocationShareCard({
           className="grid grid-cols-3 gap-[2px]"
           style={{ background: SURFACE }}
         >
-          {location.reviews.map((review) => {
+          {location.reviews.map((review, index) => {
+            const defer = index >= 12;
+            const photo = review.image_public_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={review.image_public_url}
+                loading={index < 6 ? "eager" : "lazy"}
+                decoding="async"
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            ) : null;
             const overall = reviewOverall(review.taste, review.presentation);
             return (
               <div
@@ -208,14 +220,9 @@ export default function LocationShareCard({
                 className="relative aspect-square overflow-hidden"
                 style={{ background: "#E5E6E8" }}
               >
-                {review.image_public_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={review.image_public_url}
-                    alt=""
-                    className="absolute inset-0 h-full w-full object-cover"
-                  />
-                ) : null}
+                {defer && photo ? (
+                  <DeferredVenuePhoto>{photo}</DeferredVenuePhoto>
+                ) : photo}
 
                 {overall != null ? (
                   <span
