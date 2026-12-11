@@ -637,7 +637,6 @@ function ViewerFeed({
     navigateToReview,
     profile,
     authenticated,
-    colors.onAccent,
     styles,
   ]);
 

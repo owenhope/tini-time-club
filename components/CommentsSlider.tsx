@@ -197,6 +197,7 @@ export default function CommentsSlider({
 
   useEffect(() => {
     let cancelled = false;
+    let scrollTimer: ReturnType<typeof setTimeout> | undefined;
     const containsTarget = (page: Comment[]) =>
       initialCommentId != null &&
       page.some((comment) => String(comment.id) === String(initialCommentId));
@@ -233,10 +234,11 @@ export default function CommentsSlider({
           hops += 1;
         }
         if (cancelled) return;
+        setInitialLoadFailed(false);
         setComments(loaded);
         nextCommentCursorRef.current = cursor;
         setHasMoreComments(hasMore);
-        setTimeout(() => {
+        scrollTimer = setTimeout(() => {
           const targetIndex = initialCommentId
             ? loaded.findIndex(
                 (comment) => String(comment.id) === String(initialCommentId)
@@ -257,10 +259,10 @@ export default function CommentsSlider({
         if (!cancelled) setInitialLoadFailed(true);
       }
     };
-    setInitialLoadFailed(false);
-    loadComments();
+    void loadComments();
     return () => {
       cancelled = true;
+      clearTimeout(scrollTimer);
     };
   }, [initialCommentId, profile?.id, review.id, reloadToken]);
 
@@ -640,7 +642,10 @@ export default function CommentsSlider({
               initialLoadFailed ? (
                 <TouchableOpacity
                   style={styles.emptyStateContainer}
-                  onPress={() => setReloadToken((token) => token + 1)}
+                  onPress={() => {
+                    setInitialLoadFailed(false);
+                    setReloadToken((token) => token + 1);
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel="Retry loading comments"
                 >

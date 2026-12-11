@@ -45,11 +45,13 @@ jest.mock("expo-router", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {
     Link: ({ children }: { children: React.ReactNode }) => children,
-    useFocusEffect: (callback: () => void | (() => void)) =>
+    useFocusEffect: (callback: () => void | (() => void)) => {
+      const focused = mockFocused;
       React.useEffect(
-        () => (mockFocused ? callback() : undefined),
-        [callback, mockFocused]
-      ),
+        () => (focused ? callback() : undefined),
+        [callback, focused]
+      );
+    },
     useLocalSearchParams: () => ({ feedRefresh: mockRefreshToken }),
     useRouter: () => ({
       navigate: jest.fn(),
