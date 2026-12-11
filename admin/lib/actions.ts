@@ -3,7 +3,8 @@
 import { recordAdminUsage } from "@/lib/adminUsage";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { GUIDE_TAG } from "@/lib/publishedMartiniGuides";
+import { revalidatePath, updateTag } from "next/cache";
 import { toAdminDataError } from "@/lib/dataErrors";
 import { checkBotId } from "botid/server";
 import {
@@ -315,6 +316,7 @@ export async function updateLocation(locationId: string, formData: FormData) {
     .eq("id", locationId);
   if (error?.code === "23505") redirect(`${path}?error=placeId`);
   if (error) throw toAdminDataError(error, "update location");
+  updateTag(GUIDE_TAG);
   await recordAdminUsage("action_place_updated");
 
   revalidatePath(path);
@@ -569,6 +571,7 @@ export async function upsertRegion(formData: FormData) {
     }
   }
 
+  updateTag(GUIDE_TAG);
   await recordAdminUsage("action_region_saved");
   revalidatePath("/admin/places/regions");
   if (savedId) {
@@ -596,6 +599,7 @@ export async function refreshGoldenGlass() {
   await requireAdminSession();
   const { error } = await supabaseAdmin().rpc("refresh_golden_glass_v1");
   if (error) throw toAdminDataError(error, "refresh Golden Glass");
+  updateTag(GUIDE_TAG);
   await recordAdminUsage("action_golden_glass_refreshed");
   revalidatePath("/admin/places/golden-glass");
   revalidatePath("/admin/places");

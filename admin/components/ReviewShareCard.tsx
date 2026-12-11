@@ -432,6 +432,7 @@ export default function ReviewShareCard({
         {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL */}
         <img
           src={review.image_public_url ?? "/nightlife-martini-table.png"}
+          fetchPriority="high"
           alt={`Review at ${review.location?.name ?? "a Martini spot"}`}
           className="h-full w-full object-cover"
         />

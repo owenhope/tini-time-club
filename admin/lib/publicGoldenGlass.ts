@@ -1,5 +1,6 @@
 import "server-only";
-import type { PublishedMartiniGuide } from "@/lib/publishedMartiniGuides";
+import { unstable_cache } from "next/cache";
+import { GUIDE_TAG, type PublishedMartiniGuide } from "@/lib/publishedMartiniGuides";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 type SnapshotRow = {
@@ -15,7 +16,7 @@ type SnapshotRow = {
   };
 };
 
-export async function fetchRegionGoldenGlass(guide: PublishedMartiniGuide) {
+async function readRegionGoldenGlass(guide: PublishedMartiniGuide) {
   if (guide.region_id === null && !guide.lookupBySlug) return [];
   // Use the same published snapshot and order as the member app. Its RPC
   // requires a signed-in member; use the existing server-only client and
@@ -44,3 +45,9 @@ export async function fetchRegionGoldenGlass(guide: PublishedMartiniGuide) {
     refreshedAt: row.refreshed_at,
   }));
 }
+
+export const fetchRegionGoldenGlass = unstable_cache(
+  readRegionGoldenGlass,
+  ["guide-rankings-v1", process.env.SUPABASE_URL ?? ""],
+  { tags: [GUIDE_TAG], revalidate: 60 }
+);
