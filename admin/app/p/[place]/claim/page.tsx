@@ -2,7 +2,7 @@ import PublicSubmissionForm from "@/components/PublicSubmissionForm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import PublicShareHeader from "@/components/PublicShareHeader";
-import { fetchPublicLocation, nativeLocationUrl } from "@/lib/publicLocation";
+import { fetchClaimLocation, nativeLocationUrl } from "@/lib/publicLocation";
 import { submitPublicLocationClaim } from "@/lib/publicClaimAction";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export async function generateMetadata({
   params: Promise<{ place: string }>;
 }): Promise<Metadata> {
   const { place: locationId } = await params;
-  const location = await fetchPublicLocation(locationId);
+  const location = await fetchClaimLocation(locationId);
   return {
     title: `Claim ${location.name} on Tini Time Club`,
     description: `Own or manage ${location.name}? Ask Tini Time Club to verify your place.`,
@@ -45,7 +45,7 @@ export default async function ClaimLocationPage({
 }) {
   const { place: locationId } = await params;
   const query = await searchParams;
-  const location = await fetchPublicLocation(locationId);
+  const location = await fetchClaimLocation(locationId);
   const appUrl = nativeLocationUrl(location.id);
   const submitted = query.submitted === "1";
   const errorMessage = query.error ? ERROR_MESSAGES[query.error] : null;

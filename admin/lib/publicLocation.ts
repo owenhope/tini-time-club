@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { avatarPublicUrl } from "@/lib/avatar";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -46,9 +47,8 @@ export interface PublicLocation {
 export const nativeLocationUrl = (locationId: string | number) =>
   `tini-time-club:///places/${encodeURIComponent(String(locationId))}?source=shared_venue`;
 
-export const fetchPublicLocation = async (
-  locationId: string
-): Promise<PublicLocation> => {
+// Claim pages only need the venue. Do not fetch or sign member photos there.
+export const fetchClaimLocation = cache(async (locationId: string) => {
   const client = supabaseAdmin();
   const { data: location, error: locationError } = await client
     .from("location_ratings")
@@ -59,6 +59,28 @@ export const fetchPublicLocation = async (
     .single();
 
   if (locationError || !location) notFound();
+
+  return {
+    id: String(location.id),
+    name: String(location.name),
+    address: location.address ?? null,
+    lat: location.lat == null ? null : Number(location.lat),
+    lon: location.lon == null ? null : Number(location.lon),
+    rating: location.rating == null ? null : Number(location.rating),
+    taste_avg: location.taste_avg == null ? null : Number(location.taste_avg),
+    presentation_avg:
+      location.presentation_avg == null ? null : Number(location.presentation_avg),
+    total_ratings: Number(location.total_ratings) || 0,
+    is_golden_glass: Boolean(location.is_golden_glass),
+    is_location_verified: Boolean(location.is_location_verified),
+  };
+});
+
+const loadPublicLocation = async (
+  locationId: string
+): Promise<PublicLocation> => {
+  const client = supabaseAdmin();
+  const location = await fetchClaimLocation(locationId);
 
   const [{ data: reviewRows, error: reviewsError }, regularsResult] =
     await Promise.all([
@@ -90,9 +112,13 @@ export const fetchPublicLocation = async (
   if (regularsResult.error) throw regularsResult.error;
 
   const visibleReviews = reviewRows ?? [];
-  const imagePaths = visibleReviews
-    .map((review) => review.image_url)
-    .filter((path): path is string => Boolean(path));
+  const imagePaths = [
+    ...new Set(
+      visibleReviews
+        .map((review) => review.image_url)
+        .filter((path): path is string => Boolean(path)),
+    ),
+  ];
   const signedUrls = new Map<string, string>();
 
   if (imagePaths.length > 0) {
@@ -132,21 +158,11 @@ export const fetchPublicLocation = async (
   }));
 
   return {
-    id: String(location.id),
-    name: String(location.name),
-    address: location.address ?? null,
-    lat: location.lat == null ? null : Number(location.lat),
-    lon: location.lon == null ? null : Number(location.lon),
-    rating: location.rating == null ? null : Number(location.rating),
-    taste_avg: location.taste_avg == null ? null : Number(location.taste_avg),
-    presentation_avg:
-      location.presentation_avg == null
-        ? null
-        : Number(location.presentation_avg),
-    total_ratings: Number(location.total_ratings) || 0,
-    is_golden_glass: Boolean(location.is_golden_glass),
-    is_location_verified: Boolean(location.is_location_verified),
+    ...location,
     reviews,
     regulars,
   };
 };
+
+// Metadata and page rendering share one read within this request only.
+export const fetchPublicLocation = cache(loadPublicLocation);

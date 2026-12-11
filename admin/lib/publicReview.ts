@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { avatarPublicUrl } from "@/lib/avatar";
 import { fetchWebMentionSpans, type WebMentionSpan } from "@/lib/mentions";
@@ -57,7 +58,7 @@ export const reviewOverall = (review: {
 export const nativeReviewUrl = (reviewId: string | number) =>
   `tini-time-club:///r/${encodeURIComponent(String(reviewId))}`;
 
-export const fetchPublicReview = async (
+const loadPublicReview = async (
   reviewId: string
 ): Promise<PublicReview> => {
   const { data, error } = await supabaseAdmin()
@@ -208,3 +209,6 @@ export const fetchPublicReview = async (
       : null,
   };
 };
+
+// Metadata and page rendering share one read within this request only.
+export const fetchPublicReview = cache(loadPublicReview);
