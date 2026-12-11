@@ -1,7 +1,15 @@
 /** Only coarse allowlisted names cross the telemetry boundary. */
+const marketingPages = new Map([
+  ["/admin/marketing/web", "page_marketing_web"],
+  ["/admin/marketing/app-store", "page_marketing_app_store"],
+  ["/admin/marketing/play-store", "page_marketing_play_store"],
+  ["/admin/marketing/social", "page_marketing_social"],
+]);
+
 export const ADMIN_PAGE_EVENTS = [
   "page_dashboard",
   "page_live",
+  ...marketingPages.values(),
   "page_users",
   "page_reviews",
   "page_places",
@@ -46,6 +54,7 @@ export const ADMIN_ACTION_EVENTS = [
 export function adminPageEvent(pathname) {
   const path = pathname.replace(/\/$/, "");
   if (path === "/admin") return "page_dashboard";
+  if (marketingPages.has(path)) return marketingPages.get(path);
   if (/^\/admin\/places\/(?:golden-glass\/)?regions(?:\/[^/]+)?$/.test(path))
     return "page_regions";
   if (path === "/admin/places/golden-glass") return "page_golden_glass";

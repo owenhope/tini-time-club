@@ -30,6 +30,19 @@ test("admin routes exclude public, login, API, retired and arbitrary paths; iden
     "page_analytics_features"
   );
 });
+test("only the four Marketing screens emit allowlisted page events", () => {
+  const id = "4a417008-b238-41c9-83da-6cab50032694";
+  for (const screen of ["web", "app-store", "play-store", "social"]) {
+    const path = `/admin/marketing/${screen}`;
+    const event = adminPageEvent(path);
+    assert.equal(event, `page_marketing_${screen.replaceAll("-", "_")}`);
+    assert.equal(adminPageEvent(`${path}/`), event);
+    assert.equal(validPageUsage({ id, event }), true);
+    assert.equal(adminPageEvent(`${path}/private-id`), null);
+  }
+  assert.equal(adminPageEvent("/admin/marketing/unknown"), null);
+});
+
 test("browser ingestion rejects retired page events, server action events and arbitrary identifiers", () => {
   const id = "4a417008-b238-41c9-83da-6cab50032694";
   assert.equal(validPageUsage({ id, event: "page_dashboard" }), true);
