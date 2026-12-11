@@ -21,6 +21,8 @@ let mockProfile: {
   username: "olive",
   eula_accepted: true,
 };
+let mockFocused = true;
+let mockRefreshToken: string | undefined;
 let mockAuthenticated = true;
 let mockPageHasMore = false;
 let mockReviewUpdateCallback: (() => void) | null = null;
@@ -44,8 +46,11 @@ jest.mock("expo-router", () => {
   return {
     Link: ({ children }: { children: React.ReactNode }) => children,
     useFocusEffect: (callback: () => void | (() => void)) =>
-      React.useEffect(callback, [callback]),
-    useLocalSearchParams: () => ({}),
+      React.useEffect(
+        () => (mockFocused ? callback() : undefined),
+        [callback, mockFocused]
+      ),
+    useLocalSearchParams: () => ({ feedRefresh: mockRefreshToken }),
     useRouter: () => ({
       navigate: jest.fn(),
       push: mockPush,
@@ -218,6 +223,8 @@ describe("Feed startup loading", () => {
   let renderer: ReactTestRenderer | undefined;
 
   beforeEach(() => {
+    mockFocused = true;
+    mockRefreshToken = undefined;
     mockPageHasMore = false;
     mockVenueCards = [];
     mockVenueCardsLoader = null;
@@ -246,6 +253,92 @@ describe("Feed startup loading", () => {
     });
 
     expect(mockGetReviews).toHaveBeenCalledTimes(1);
+  });
+
+  const refocus = async () => {
+    mockFocused = false;
+    await act(async () => {
+      renderer!.update(<Home />);
+    });
+    mockFocused = true;
+    await act(async () => {
+      renderer!.update(<Home />);
+    });
+  };
+
+  it("shares the pending first page across quick tab switches", async () => {
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    await refocus();
+    expect(mockGetReviews).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not double-load a post redirect on first focus", async () => {
+    mockRefreshToken = "just-posted";
+    mockGetReviews.mockResolvedValue([]);
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    expect(mockGetReviews).toHaveBeenCalledTimes(1);
+  });
+
+  it("reuses a successful empty page until stale and retries after expiry", async () => {
+    mockGetReviews.mockResolvedValue([]);
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    await refocus();
+    expect(mockGetReviews).toHaveBeenCalledTimes(1);
+    const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 121000);
+    try {
+      await refocus();
+      expect(mockGetReviews).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("starts an empty viewer-scoped feed when a different member arrives", async () => {
+    mockGetReviews.mockResolvedValueOnce([{ id: "old", user_id: "other" }]);
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    mockProfile = { id: "member-2", username: "new", eula_accepted: true };
+    await act(async () => {
+      renderer!.update(<Home />);
+    });
+    expect(mockGetReviews).toHaveBeenLastCalledWith(
+      expect.objectContaining({ viewerId: "member-2", cursor: null })
+    );
+    expect(renderer!.root.findAllByType(FlatList)).toHaveLength(0);
+  });
+
+  it("coalesces two end notifications and still refreshes the stale head after paging", async () => {
+    mockPageHasMore = true;
+    mockGetReviews
+      .mockResolvedValue([{ id: "first", user_id: "one" }])
+      .mockResolvedValueOnce([{ id: "first", user_id: "one" }])
+      .mockResolvedValueOnce([{ id: "next", user_id: "two" }]);
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 121000);
+    try {
+      const load = renderer!.root.findByType(FlatList).props.onEndReached;
+      await act(async () => {
+        load();
+        load();
+      });
+      expect(mockGetReviews).toHaveBeenCalledTimes(2);
+      await refocus();
+      expect(mockGetReviews).toHaveBeenCalledTimes(3);
+      expect(mockGetReviews).toHaveBeenLastCalledWith(
+        expect.objectContaining({ cursor: null })
+      );
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("contains a visitor feed outage without a raw error overlay or pagination loop", async () => {

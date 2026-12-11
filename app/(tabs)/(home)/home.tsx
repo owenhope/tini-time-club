@@ -121,12 +121,27 @@ const limitRefreshedReviews = (items: Review[]) =>
 // Simplified state management - no custom hook to avoid re-render issues
 
 function Home() {
+  const { profile, authenticated } = useProfile();
+  const viewer = authenticated ? profile : null;
+  // A different viewer must never inherit rows, cards, cursors or open sheets.
+  return (
+    <ViewerFeed
+      key={viewer?.id ?? "visitor"}
+      profile={viewer}
+      authenticated={authenticated}
+    />
+  );
+}
+
+function ViewerFeed({
+  profile,
+  authenticated,
+}: Pick<ReturnType<typeof useProfile>, "profile" | "authenticated">) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   // The native tab bar floats over content, so the feed pads its own tail.
   const tabBarInset = useNativeTabBarContentInset();
-  const { profile, authenticated } = useProfile();
   const { unseenCount, refreshUnseenCount } = useActivity();
   const { requireMembership } = useMembership();
   const router = useRouter();
@@ -144,7 +159,9 @@ function Home() {
   const handledScreenshotFeedRef = useRef(false);
   const latestFeedRequestRef = useRef(0);
   const latestCardsRequestRef = useRef(0);
-  const loadingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestPending = useRef(false);
+  const headLoadedAt = useRef<number | null>(null);
+  const lastPageAt = useRef(0);
 
   // Direct state management to avoid re-render issues
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -155,7 +172,6 @@ function Home() {
   const [nextCursor, setNextCursor] = useState<ReviewCursor | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [lastRefreshTime, setLastRefreshTime] = useState<number>(0);
   const [feedSource, setFeedSource] = useState<FeedSource>("club");
   // Venue cards ride along with the Club feed only, fetched once per refresh.
   const [venueCards, setVenueCards] = useState<FeedCard[]>([]);
@@ -192,11 +208,16 @@ function Home() {
     ) => {
       const source = isScreenshotFeed ? "club" : sourceOverride;
 
-      // Prevent rapid successive calls
-      const now = Date.now();
-      if (!refresh && now - lastRefreshTime < REFRESH_THRESHOLD) {
+      // FlatList can signal the end twice before loadingMore commits. An
+      // explicit refresh can still replace any older request.
+      if (
+        !refresh &&
+        (requestPending.current ||
+          !hasMore ||
+          Date.now() - lastPageAt.current < REFRESH_THRESHOLD)
+      )
         return;
-      }
+      requestPending.current = true;
 
       const nextPage = refresh ? 0 : page + 1;
 
@@ -210,7 +231,6 @@ function Home() {
         setLoadingMore(false);
         if (!silent && page === 0) setLoading(true);
       } else {
-        if (!hasMore) return;
         setLoadingMore(true);
       }
 
@@ -287,7 +307,8 @@ function Home() {
         setPage(nextPage);
         setNextCursor(pageResult.nextCursor);
         setHasMore(pageResult.hasMore);
-        setLastRefreshTime(now);
+        lastPageAt.current = Date.now();
+        if (refresh) headLoadedAt.current = lastPageAt.current;
 
         if (refresh) setFirstLoadDone(true);
       } catch (error) {
@@ -297,6 +318,7 @@ function Home() {
         // not a crash. reportError intentionally opens React Native's red
         // developer overlay, which made a routine 404 impossible to dismiss.
         warn("[Feed] Unable to load reviews:", error);
+        headLoadedAt.current = null;
         setError(FEED_LOAD_ERROR_MESSAGE);
         // An empty FlatList calls onEndReached while it is measuring itself.
         // Stop pagination until an explicit refresh succeeds, or one failed
@@ -305,24 +327,14 @@ function Home() {
 
         if (refresh) setFirstLoadDone(true);
       } finally {
-        // Cleared unconditionally — even for a superseded request — so a
-        // spinner can never outlive the call that turned it on.
-        if (refresh) {
-          setLoading(false);
-        } else {
-          setLoadingMore(false);
+        if (isCurrentRequest()) {
+          requestPending.current = false;
+          if (refresh) setLoading(false);
+          else setLoadingMore(false);
         }
       }
     },
-    [
-      profileId,
-      page,
-      nextCursor,
-      hasMore,
-      lastRefreshTime,
-      isScreenshotFeed,
-      feedSource,
-    ]
+    [profileId, page, nextCursor, hasMore, isScreenshotFeed, feedSource]
   );
 
   const scrollToTop = useCallback(() => {
@@ -371,16 +383,14 @@ function Home() {
   // the list during a source switch as another navigation event.
   const focusState = useRef({
     loadReviews,
-    lastRefreshTime,
     count: reviews.length,
   });
   useLayoutEffect(() => {
     focusState.current = {
       loadReviews,
-      lastRefreshTime,
       count: reviews.length,
     };
-  }, [loadReviews, lastRefreshTime, reviews.length]);
+  }, [loadReviews, reviews.length]);
 
   useFocusEffect(
     useCallback(() => {
@@ -390,8 +400,9 @@ function Home() {
       // time the user tabbed away and back, even seconds later.
       const current = focusState.current;
       const isStale =
-        Date.now() - current.lastRefreshTime > FOCUS_REFRESH_AFTER;
-      if (current.count === 0 || isStale) {
+        headLoadedAt.current === null ||
+        Date.now() - headLoadedAt.current > FOCUS_REFRESH_AFTER;
+      if (!requestPending.current && isStale) {
         // Silent: the stale content is already visible; swap it in place
         // instead of flashing a spinner on every return to the feed.
         void current.loadReviews(true, current.count > 0);
@@ -401,9 +412,7 @@ function Home() {
       return () => {
         setGlobalScrollToTop(null);
       };
-      // A member change is also a fresh focus for the new viewer.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [profile?.id, refreshUnseenCount, scrollToTop])
+    }, [refreshUnseenCount, scrollToTop])
   );
 
   // The pull gesture is the only writer of `refreshing`, and it always
@@ -862,16 +871,11 @@ function Home() {
     [handleVenueCardShown]
   );
 
-  // Cleanup timeouts on unmount. The cleanup must read the refs at unmount
-  // time — the timeouts are (re)armed long after this mount-only effect runs,
-  // so copying `.current` into locals here would clear nothing.
   useEffect(() => {
     return () => {
       latestFeedRequestRef.current += 1;
-      if (loadingTimeoutRef.current) {
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        clearTimeout(loadingTimeoutRef.current);
-      }
+      latestCardsRequestRef.current += 1;
+      requestPending.current = false;
     };
   }, []);
 
