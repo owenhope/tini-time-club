@@ -69,7 +69,9 @@ export const fetchClaimLocation = cache(async (locationId: string) => {
     rating: location.rating == null ? null : Number(location.rating),
     taste_avg: location.taste_avg == null ? null : Number(location.taste_avg),
     presentation_avg:
-      location.presentation_avg == null ? null : Number(location.presentation_avg),
+      location.presentation_avg == null
+        ? null
+        : Number(location.presentation_avg),
     total_ratings: Number(location.total_ratings) || 0,
     is_golden_glass: Boolean(location.is_golden_glass),
     is_location_verified: Boolean(location.is_location_verified),
@@ -116,7 +118,7 @@ const loadPublicLocation = async (
     ...new Set(
       visibleReviews
         .map((review) => review.image_url)
-        .filter((path): path is string => Boolean(path)),
+        .filter((path): path is string => Boolean(path))
     ),
   ];
   const signedUrls = new Map<string, string>();

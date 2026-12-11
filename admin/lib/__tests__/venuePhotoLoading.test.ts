@@ -25,12 +25,14 @@ it("prioritizes two rows and preserves every deferred photo without JavaScript",
       profile: null,
     })),
   };
-  const html = renderToStaticMarkup(createElement(LocationShareCard, { location }));
+  const html = renderToStaticMarkup(
+    createElement(LocationShareCard, { location })
+  );
   expect(html.match(/<noscript>/g)).toHaveLength(18);
   expect(html.match(/<img /g)).toHaveLength(30);
   expect(html.match(/loading="eager"/g)).toHaveLength(6);
   const initial = html.replace(/<noscript>.*?<\/noscript>/g, "");
   expect(initial.match(/<img /g)).toHaveLength(12);
-  expect(initial).not.toContain('/photo/29');
-  expect(html).toContain('/photo/29');
+  expect(initial).not.toContain("/photo/29");
+  expect(html).toContain("/photo/29");
 });

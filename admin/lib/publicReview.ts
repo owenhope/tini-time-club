@@ -58,9 +58,7 @@ export const reviewOverall = (review: {
 export const nativeReviewUrl = (reviewId: string | number) =>
   `tini-time-club:///r/${encodeURIComponent(String(reviewId))}`;
 
-const loadPublicReview = async (
-  reviewId: string
-): Promise<PublicReview> => {
+const loadPublicReview = async (reviewId: string): Promise<PublicReview> => {
   const { data, error } = await supabaseAdmin()
     .from("reviews")
     .select(

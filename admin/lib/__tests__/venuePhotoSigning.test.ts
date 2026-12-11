@@ -15,9 +15,15 @@ jest.mock("@/lib/supabaseAdmin", () => ({
 beforeEach(() => {
   jest.clearAllMocks();
   mockFrom.mockImplementation(() => ({
-    select() { return this; },
-    eq() { return this; },
-    order() { return this; },
+    select() {
+      return this;
+    },
+    eq() {
+      return this;
+    },
+    order() {
+      return this;
+    },
     single: async () => ({ data: { id: 42, name: "Test venue" } }),
     limit: async () => ({
       data: [
@@ -38,7 +44,10 @@ beforeEach(() => {
 });
 
 it("serves the claim form without reading or signing any photos", async () => {
-  expect(await fetchClaimLocation("42")).toMatchObject({ id: "42", name: "Test venue" });
+  expect(await fetchClaimLocation("42")).toMatchObject({
+    id: "42",
+    name: "Test venue",
+  });
   expect(mockFrom).toHaveBeenCalledTimes(1);
   expect(mockRpc).not.toHaveBeenCalled();
   expect(mockSign).not.toHaveBeenCalled();
@@ -49,6 +58,9 @@ it("signs each distinct venue path once and retains missing-photo placeholders",
   expect(mockSign).toHaveBeenCalledTimes(1);
   expect(mockSign).toHaveBeenCalledWith(["one.jpg", "missing.jpg"], 3600);
   expect(location.reviews.map((r) => r.image_public_url)).toEqual([
-    "signed", "signed", null, null,
+    "signed",
+    "signed",
+    null,
+    null,
   ]);
 });

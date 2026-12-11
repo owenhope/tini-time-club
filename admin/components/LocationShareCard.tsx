@@ -222,7 +222,9 @@ export default function LocationShareCard({
               >
                 {defer && photo ? (
                   <DeferredVenuePhoto>{photo}</DeferredVenuePhoto>
-                ) : photo}
+                ) : (
+                  photo
+                )}
 
                 {overall != null ? (
                   <span
