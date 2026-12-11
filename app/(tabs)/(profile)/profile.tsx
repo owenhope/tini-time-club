@@ -3,6 +3,7 @@ import "react-native-get-random-values";
 import React, { useState, useRef } from "react";
 import { View, Text, TouchableOpacity, Alert, ScrollView } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { PhotoUploadError } from "@/utils/photoUpload";
 import { saveAvatar } from "@/services/avatarService";
 import { useProfile } from "@/context/profile-context";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
@@ -161,6 +162,10 @@ const MemberProfile = () => {
       if (result.canceled) return;
       await saveAvatar({ profile, uri: result.assets[0].uri, updateProfile });
     } catch (error) {
+      if (error instanceof PhotoUploadError) {
+        setAvatarError(error.message);
+        return;
+      }
       reportError("Could not save avatar", error);
       setAvatarError(
         "Couldn't confirm your photo change. Check your profile and try again."

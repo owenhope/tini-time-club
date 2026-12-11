@@ -9,16 +9,9 @@ jest.mock("@/utils/supabase", () => ({
   },
 }));
 jest.mock("@/utils/log", () => ({ reportError: jest.fn() }));
-jest.mock("expo-image-manipulator", () => ({
-  manipulateAsync: async () => ({ uri: "file:///avatar.jpg" }),
-  SaveFormat: { JPEG: "jpeg" },
-}));
-jest.mock("expo-file-system", () => ({
-  File: class {
-    async base64() {
-      return "AQ==";
-    }
-  },
+jest.mock("@/utils/photoUpload", () => ({
+  preparePhotoUpload: async () => new ArrayBuffer(1),
+  photoStorageError: (_bucket: string, error: unknown) => error,
 }));
 jest.mock("uuid", () => ({ v4: () => "new" }));
 

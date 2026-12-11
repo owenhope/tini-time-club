@@ -32,6 +32,7 @@ import {
   Input,
 } from "@/components/shared";
 import AppHeader from "@/components/nav/AppHeader";
+import { PhotoUploadError } from "@/utils/photoUpload";
 import { saveAvatar } from "@/services/avatarService";
 import { useProfile } from "@/context/profile-context";
 import { deleteCurrentAccount } from "@/services/accountService";
@@ -296,6 +297,10 @@ export default function Onboarding() {
       }
     } catch (error) {
       void AnalyticService.capture("onboarding_profile_save_failed");
+      if (error instanceof PhotoUploadError) {
+        Alert.alert("Photo unavailable", error.message);
+        return;
+      }
       reportError("Error saving onboarding profile:", error);
       Alert.alert(
         "Profile unavailable",

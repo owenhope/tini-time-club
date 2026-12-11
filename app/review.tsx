@@ -37,8 +37,11 @@ import PresentationInput from "@/components/PresentationInput";
 import SelectableOptionsInput from "@/components/SelectableOptionsInput";
 import ReviewItem from "@/components/ReviewItem";
 import CelebrationModal from "@/components/CelebrationModal";
-import { File } from "expo-file-system";
-import { decode } from "base64-arraybuffer";
+import {
+  preparePhotoUpload,
+  PhotoUploadError,
+  photoStorageError,
+} from "@/utils/photoUpload";
 import { useProfile } from "@/context/profile-context";
 import { useMembership } from "@/context/membership-context";
 import { AppText } from "@/components/shared";
@@ -75,7 +78,6 @@ import {
   type ReviewComposerLocation,
 } from "@/utils/reviewComposerSubmission";
 import {
-  prepareReviewImageForUpload,
   REVIEW_IMAGE_UPLOAD_OPTIONS,
   type ReviewImageSource,
 } from "@/utils/reviewImage";
@@ -617,31 +619,21 @@ function ReviewComposer() {
         return null;
       }
 
-      const manipResult = await prepareReviewImageForUpload({
-        uri: photo,
-        ...photoDimensions,
-      });
-      const compressedUri = manipResult.uri;
-
+      const fileData = await preparePhotoUpload("review_images", photo);
       const randomFileName = `${Math.random()
         .toString(36)
         .substring(2, 15)}.jpg`;
       const filePath = `${userId}/${randomFileName}`;
 
-      const base64 = await new File(compressedUri).base64();
-      const fileData = decode(base64);
-
       const { data, error } = await supabase.storage
         .from("review_images")
         .upload(filePath, fileData, REVIEW_IMAGE_UPLOAD_OPTIONS);
 
-      if (error || !data) {
-        reportError("Error uploading image:", error);
-        return null;
-      }
+      if (error) throw photoStorageError("review_images", error);
 
       return data.path;
     } catch (error) {
+      if (error instanceof PhotoUploadError) throw error;
       reportError("Exception while uploading image:", error);
       return null;
     }
@@ -746,6 +738,11 @@ function ReviewComposer() {
       publishReviewUpdated(String(editReviewId));
       goBack();
     } catch (error) {
+      if (error instanceof PhotoUploadError) {
+        setSubmitError(error.message);
+        setIsSubmitting(false);
+        return;
+      }
       reportError("Error updating review:", error);
       setSubmitError(
         typeof error === "object" &&
@@ -806,6 +803,11 @@ function ReviewComposer() {
         }
       );
     } catch (error) {
+      if (error instanceof PhotoUploadError) {
+        setSubmitError(error.message);
+        setIsSubmitting(false);
+        return;
+      }
       // Upload-stage failures were already reported (with their real cause)
       // inside uploadImage; re-reporting the cause-less wrapper here doubled
       // every one of them in telemetry.

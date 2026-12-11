@@ -177,6 +177,21 @@ and validate a Play-installed release. The existing production profile remains
 the production-backend target; preview APKs must never be uploaded as the
 production package.
 
+### Photo upload limits
+
+Hosted development accepts JPEG and PNG uploads up to 1 MiB (1,048,576 bytes)
+for public `avatars` and 3 MiB (3,145,728 bytes) for private `review_images`.
+These are Storage API bucket settings. Database migration history does not
+track them. The client bounds the long edge at 512 and 1,080 pixels respectively
+and checks encoded bytes in `utils/photoUpload.ts`.
+
+Before changing another environment, verify its project and supported clients,
+including older app builds and import jobs. Read each bucket with `getBucket`,
+retain its visibility and record the previous limits. Use `updateBucket` on
+the approved environment only. Verify both MIME types, the exact size boundary,
+one byte over, and a disallowed type using disposable objects. Remove only test
+objects. For rollback restore the recorded settings on the same buckets.
+
 ### 4.0 visitor preview backend
 
 The signed-out **Discover Martinis** path requires the `is_public` profile
