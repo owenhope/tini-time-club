@@ -6,6 +6,7 @@ import { resolveProductTelemetryResponse } from "@/lib/productTelemetry.mjs";
 import { fetchAnalyticsOverview } from "./analytics/overview";
 import { dashboardKpisFromOverview, type DashboardKpis } from "./dashboardKpis";
 import type { DateRange } from "@/lib/range";
+import { fetchProfileCounts } from "@/lib/profileData";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { usageEnvironment } from "@/lib/featureUsageCatalog.mjs";
 import {
@@ -156,7 +157,7 @@ export const fetchProductTelemetry = async (
 export const fetchDashboardKpis = (range: DateRange): Promise<DashboardKpis> =>
   fetchAnalyticsOverview(range).then(dashboardKpisFromOverview);
 
-export const fetchTierDistribution = async (): Promise<
+const fetchTierDistribution = async (): Promise<
   TierDistributionRow[]
 > => {
   // Buckets mirror the app's Passport rank ladder (utils/ranking.ts).
@@ -193,3 +194,30 @@ export const fetchTierDistribution = async (): Promise<
     results.map((result) => result.count ?? 0)
   );
 };
+
+export async function fetchMemberSummary() {
+  const { data, error } = await db().rpc("get_admin_member_summary_v1");
+  if (error?.code === "PGRST202") {
+    // Use the original reads until the target project's migration is deployed.
+    const [counts, tierDistribution] = await Promise.all([
+      fetchProfileCounts(),
+      fetchTierDistribution(),
+    ]);
+    return { counts, tierDistribution };
+  }
+  if (error) throw toAdminDataError(error, "load member summary");
+  const { total, verified, deleted, tiers } = data ?? {};
+  if (
+    !Array.isArray(tiers) ||
+    tiers.length !== 4 ||
+    ![total, verified, deleted, ...tiers].every(
+      (value) => Number.isSafeInteger(value) && value >= 0
+    )
+  ) {
+    throw new Error("Invalid member summary");
+  }
+  return {
+    counts: { total, verified, deleted },
+    tierDistribution: buildTierDistributionFromCounts(tiers),
+  };
+}

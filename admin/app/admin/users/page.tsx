@@ -12,8 +12,8 @@ import Pagination from "@/components/Pagination";
 import UserBadge from "@/components/UserBadge";
 import { passportTierFor } from "@/lib/ranking";
 import { formatAdminDate } from "@/lib/format";
-import { fetchProfileCounts, fetchProfiles } from "@/lib/profileData";
-import { fetchTierDistribution } from "@/lib/analyticsData";
+import { fetchProfiles } from "@/lib/profileData";
+import { fetchMemberSummary } from "@/lib/analyticsData";
 import { fetchPlatformMix, fetchUserPlatforms } from "@/lib/platformData";
 import { platformLabel } from "@/lib/platformMix.mjs";
 import { parsePagination } from "@/lib/pagination";
@@ -106,11 +106,10 @@ export default async function UsersPage({
   const sort = parseSort(sortParam);
   const direction = parseDirection(dir);
   const pageData = fetchProfiles(q, page, perPage, status, sort, direction);
-  const [{ profiles, total }, counts, tierDistribution, platformMix, userPlatforms] =
+  const [{ profiles, total }, { counts, tierDistribution }, platformMix, userPlatforms] =
     await Promise.all([
       pageData,
-      fetchProfileCounts(),
-      fetchTierDistribution(),
+      fetchMemberSummary(),
       fetchPlatformMix(PLATFORM_WINDOW_DAYS * DAY_MS),
       pageData.then(({ profiles }) =>
         fetchUserPlatforms(profiles.map((profile) => profile.id))

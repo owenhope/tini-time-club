@@ -1,10 +1,12 @@
+import { fetchMemberSummary } from "../analyticsData";
 import { fetchLivePlatformMix } from "../platformData";
 import { fetchReviewCounts } from "../reviewData";
 
+const mockRpc = jest.fn();
 const mockFrom = jest.fn();
 jest.mock("server-only", () => ({}), { virtual: true });
 jest.mock("@/lib/supabaseAdmin", () => ({
-  supabaseAdmin: () => ({ from: mockFrom }),
+  supabaseAdmin: () => ({ from: mockFrom, rpc: mockRpc }),
 }));
 beforeEach(() => jest.clearAllMocks());
 
@@ -63,4 +65,44 @@ it("avoids a duplicate unfiltered count and keeps global counts for filtered pag
   mockFrom.mockClear();
   expect(await fetchReviewCounts()).toEqual(expected);
   expect(mockFrom).toHaveBeenCalledTimes(2);
+});
+
+it("loads all member counts in one request and rejects incomplete tier totals", async () => {
+  const counts = { total: 12, verified: 3, deleted: 2 };
+  mockRpc.mockResolvedValueOnce({ data: { ...counts, tiers: [4, 3, 2, 1] } });
+  const summary = await fetchMemberSummary();
+  expect(summary.counts).toEqual(counts);
+  expect(summary.tierDistribution.map((row) => row.count)).toEqual([
+    4, 3, 2, 1,
+  ]);
+  expect(mockRpc).toHaveBeenCalledTimes(1);
+  expect(mockFrom).not.toHaveBeenCalled();
+  mockRpc.mockResolvedValueOnce({ data: { ...counts, tiers: [4] } });
+  await expect(fetchMemberSummary()).rejects.toThrow("Invalid member summary");
+});
+
+it("falls back to the existing seven counts only for a missing summary RPC", async () => {
+  mockRpc.mockResolvedValueOnce({ error: { code: "PGRST202" } });
+  mockFrom.mockImplementation(() => ({
+    count: 1,
+    select() {
+      return this;
+    },
+    eq() {
+      return this;
+    },
+    or() {
+      return this;
+    },
+    gte() {
+      return this;
+    },
+    lt() {
+      return this;
+    },
+  }));
+  const { counts, tierDistribution } = await fetchMemberSummary();
+  expect(counts.total).toBe(1);
+  expect(tierDistribution).toHaveLength(4);
+  expect(mockFrom).toHaveBeenCalledTimes(7);
 });
