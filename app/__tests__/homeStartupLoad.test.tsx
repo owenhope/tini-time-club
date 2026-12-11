@@ -413,6 +413,10 @@ describe("Feed startup loading", () => {
       await Promise.resolve();
     });
 
+    expect(
+      mockGetReviews.mock.calls.filter(([options]) => options?.followedOnly)
+    ).toHaveLength(1);
+    expect(mockRefreshUnseenCount).toHaveBeenCalledTimes(1);
     expect(mockGetReviews).toHaveBeenLastCalledWith(
       expect.objectContaining({
         cursor: null,

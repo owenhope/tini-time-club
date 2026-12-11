@@ -70,6 +70,28 @@ describe("ActivityProvider", () => {
     jest.restoreAllMocks();
   });
 
+  it("shares overlapping badge reads", async () => {
+    let resolve!: (count: number) => void;
+    mockFetchUnseenActivityCount.mockReturnValueOnce(
+      new Promise<number>((done) => {
+        resolve = done;
+      })
+    );
+    await act(async () => {
+      renderer = create(
+        <ActivityProvider>
+          <></>
+        </ActivityProvider>
+      );
+    });
+    await act(async () => {
+      appStateListener?.("active");
+      resolve(4);
+    });
+    expect(mockFetchUnseenActivityCount).toHaveBeenCalledTimes(1);
+    expect(mockSetActivityBadgeCount).toHaveBeenLastCalledWith(4);
+  });
+
   it("does not report a refresh request rejected after the app backgrounds", async () => {
     await act(async () => {
       renderer = create(

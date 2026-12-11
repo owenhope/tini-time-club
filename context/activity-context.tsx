@@ -46,43 +46,61 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const appStateRef = useRef(AppState.currentState);
 
-  const refreshUnseenCount = useCallback(async () => {
+  const pendingCount = useRef<{ owner: string; promise: Promise<void> } | null>(
+    null
+  );
+  const refreshUnseenCount = useCallback(() => {
     if (!profileId) {
       setUnseenCount(0);
-      return;
+      return Promise.resolve();
     }
-    try {
-      const nextCount = await fetchUnseenActivityCount();
-      // A response that lands after sign-out or an account switch belongs
-      // to the previous member; never apply it to the current badge.
-      if (previousProfileIdRef.current !== profileId) return;
-      setUnseenCount(nextCount);
-      await setActivityBadgeCount(nextCount);
-    } catch (error) {
-      // An expired access token is expected on resume before supabase-js
-      // renews it; the TOKEN_REFRESHED listener below refreshes the badge.
-      if (appStateRef.current === "active" && !isExpiredJwtError(error)) {
-        reportError("Failed to refresh Activity badge:", error);
-      }
-    }
+    if (pendingCount.current?.owner === profileId)
+      return pendingCount.current.promise;
+
+    const promise = fetchUnseenActivityCount()
+      .then(async (nextCount) => {
+        if (
+          pendingCount.current?.promise !== promise ||
+          previousProfileIdRef.current !== profileId
+        )
+          return;
+        setUnseenCount(nextCount);
+        await setActivityBadgeCount(nextCount);
+      })
+      .catch((error) => {
+        if (appStateRef.current === "active" && !isExpiredJwtError(error)) {
+          reportError("Failed to refresh Activity badge:", error);
+        }
+      })
+      .finally(() => {
+        if (pendingCount.current?.promise === promise)
+          pendingCount.current = null;
+      });
+    pendingCount.current = { owner: profileId, promise };
+    return promise;
   }, [profileId]);
+
+  // A mutation or realtime event needs a read newer than the pending one.
+  const invalidateCount = useCallback(() => {
+    pendingCount.current = null;
+    return refreshUnseenCount();
+  }, [refreshUnseenCount]);
 
   const markPushOpened = useCallback(
     async (notificationId: string) => {
       try {
         await markActivityRead([notificationId]);
-        const nextCount = await fetchUnseenActivityCount();
-        if (!profileId || previousProfileIdRef.current !== profileId) return;
-        setUnseenCount(nextCount);
-        await setActivityBadgeCount(nextCount);
+        if (profileId && previousProfileIdRef.current === profileId)
+          await invalidateCount();
       } catch (error) {
         reportError("Failed to mark push Activity as read:", error);
       }
     },
-    [profileId]
+    [profileId, invalidateCount]
   );
 
   const clearUnseenIndicator = useCallback(() => {
+    pendingCount.current = null;
     setUnseenCount(0);
     void setActivityBadgeCount(0).catch((error) =>
       reportError("Failed to clear Activity badge:", error)
@@ -107,7 +125,7 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
       refreshTimerRef.current = setTimeout(() => {
         refreshTimerRef.current = null;
         requestPassportReconciliation();
-        void refreshUnseenCount();
+        void invalidateCount();
       }, 250);
     };
     const unsubscribe = subscribeToActivityChanges(profileId, scheduleRefresh);
@@ -123,12 +141,14 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
     );
 
     return () => {
+      if (pendingCount.current?.owner === profileId)
+        pendingCount.current = null;
       unsubscribe();
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
       refreshTimerRef.current = null;
       appStateSubscription.remove();
     };
-  }, [profileId, refreshUnseenCount]);
+  }, [profileId, refreshUnseenCount, invalidateCount]);
 
   useEffect(() => {
     if (!profileId) return;
@@ -136,10 +156,10 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") void clearActivityCache(profileId);
-      if (event === "TOKEN_REFRESHED") void refreshUnseenCount();
+      if (event === "TOKEN_REFRESHED") void invalidateCount();
     });
     return () => subscription.unsubscribe();
-  }, [profileId, refreshUnseenCount]);
+  }, [profileId, invalidateCount]);
 
   return (
     <ActivityContext.Provider

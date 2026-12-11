@@ -1,6 +1,7 @@
 import React, {
   useState,
   useEffect,
+  useLayoutEffect,
   useCallback,
   useMemo,
   useRef,
@@ -366,27 +367,43 @@ function Home() {
     void refreshPostedReview();
   }, [feedRefreshToken, loadReviews, profile?.id, scrollToTop]);
 
+  // Read the latest page on focus without treating pagination or clearing
+  // the list during a source switch as another navigation event.
+  const focusState = useRef({
+    loadReviews,
+    lastRefreshTime,
+    count: reviews.length,
+  });
+  useLayoutEffect(() => {
+    focusState.current = {
+      loadReviews,
+      lastRefreshTime,
+      count: reviews.length,
+    };
+  }, [loadReviews, lastRefreshTime, reviews.length]);
+
   useFocusEffect(
     useCallback(() => {
       void refreshUnseenCount();
       // Refresh on focus only when the feed has actually gone stale. Doing it
       // unconditionally cleared the caches and reset scroll position every
       // time the user tabbed away and back, even seconds later.
-      const isStale = Date.now() - lastRefreshTime > FOCUS_REFRESH_AFTER;
-      if (reviews.length === 0 || isStale) {
+      const current = focusState.current;
+      const isStale =
+        Date.now() - current.lastRefreshTime > FOCUS_REFRESH_AFTER;
+      if (current.count === 0 || isStale) {
         // Silent: the stale content is already visible; swap it in place
         // instead of flashing a spinner on every return to the feed.
-        loadReviews(true, reviews.length > 0);
+        void current.loadReviews(true, current.count > 0);
       }
       setGlobalScrollToTop(scrollToTop);
 
       return () => {
         setGlobalScrollToTop(null);
       };
-      // loadReviews/lastRefreshTime intentionally excluded: including them
-      // would re-run this on every fetch, defeating the staleness check.
+      // A member change is also a fresh focus for the new viewer.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [profile?.id, refreshUnseenCount, scrollToTop, reviews.length])
+    }, [profile?.id, refreshUnseenCount, scrollToTop])
   );
 
   // The pull gesture is the only writer of `refreshing`, and it always
