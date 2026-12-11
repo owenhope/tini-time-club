@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { metricNumber, type MarketingReport } from "./types";
 
 const metrics = [
@@ -28,35 +29,53 @@ export async function fetchSocialMarketing(
   try {
     if (!/^\d+$/.test(INSTAGRAM_ACCOUNT_ID) || !/^v\d+\.\d+$/.test(version))
       throw new Error("Invalid configuration");
-    const url = new URL(
-      `https://graph.facebook.com/${version}/${INSTAGRAM_ACCOUNT_ID}/insights`
+    // Keep credentials out of cache keys. Only decoded reports are cached.
+    const load = unstable_cache(
+      async (): Promise<MarketingReport> => {
+        const url = new URL(
+          `https://graph.facebook.com/${version}/${INSTAGRAM_ACCOUNT_ID}/insights`
+        );
+        url.searchParams.set(
+          "metric",
+          metrics.map(({ name }) => name).join(",")
+        );
+        url.searchParams.set("period", "day");
+        url.searchParams.set("metric_type", "total_value");
+        url.searchParams.set("since", String(since.getTime() / 1000));
+        url.searchParams.set("until", String(until.getTime() / 1000));
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${INSTAGRAM_ACCESS_TOKEN}` },
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) throw new Error("Report unavailable");
+        const data = await response.json();
+        if (!Array.isArray(data.data)) throw new Error("Invalid report");
+        return {
+          ...report,
+          status: "ready",
+          message:
+            "Instagram performance reported directly by Meta. Unavailable metrics display a dash; other social channels are not connected.",
+          metrics: metrics.map(({ name, label }) => ({
+            label,
+            value: metricNumber(
+              data.data.find(
+                (metric: { name?: string }) => metric.name === name
+              )?.total_value?.value
+            ),
+          })),
+        };
+      },
+      [
+        "instagram-social-v1",
+        INSTAGRAM_ACCOUNT_ID,
+        version,
+        since.toISOString(),
+        until.toISOString(),
+      ],
+      { revalidate: 300 }
     );
-    url.searchParams.set("metric", metrics.map(({ name }) => name).join(","));
-    url.searchParams.set("period", "day");
-    url.searchParams.set("metric_type", "total_value");
-    url.searchParams.set("since", String(since.getTime() / 1000));
-    url.searchParams.set("until", String(until.getTime() / 1000));
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${INSTAGRAM_ACCESS_TOKEN}` },
-      cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok) throw new Error("Report unavailable");
-    const data = await response.json();
-    if (!Array.isArray(data.data)) throw new Error("Invalid report");
-    return {
-      ...report,
-      status: "ready",
-      message:
-        "Instagram performance reported directly by Meta. Unavailable metrics display a dash; other social channels are not connected.",
-      metrics: metrics.map(({ name, label }) => ({
-        label,
-        value: metricNumber(
-          data.data.find((metric: { name?: string }) => metric.name === name)
-            ?.total_value?.value
-        ),
-      })),
-    };
+    return await load();
   } catch {
     return {
       ...report,
