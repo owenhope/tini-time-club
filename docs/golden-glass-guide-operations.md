@@ -19,26 +19,56 @@ local Supabase database before promotion.
 
 ## Check ranking freshness
 
-The original Golden Glass migration registers
-`golden-glass-daily-refresh` only if `pg_cron` is installed at that time.
-The expected schedule is 08:15 UTC daily. In the intended project, check:
+Production refreshes weekly on Monday at 08:15 UTC (`15 8 * * 1`).
+The original migration's daily job is historical. A missing job named
+`golden-glass-daily-refresh` is expected. Never register a replacement based
+on the name alone. A second daily job would overlap the Monday refresh.
+
+In the target project's Supabase SQL editor, use a role with visibility into
+all cron jobs and run [the scheduled job checks](../supabase/checks/scheduled_jobs.sql).
+This is an on-demand, read-only report. Read the **production** or **development**
+column for the selected project. A query error (including missing Cron or
+insufficient permissions) means health is unknown.
+
+- `ok` means the check passed. Expect exactly one active job per function
+  with the documented schedule and a UTC or GMT cron clock.
+- `info` covers development without a ranking schedule or configured welcome
+  host. Check the snapshot date before ranking QA. A manual refresh can
+  change fixture rankings and publish guides.
+- `check` needs investigation. Starting Monday at 08:30 UTC, both a successful
+  scheduled run starting at or after 08:15 UTC and a fresh snapshot are
+  required. An empty snapshot also warrants review. A manual refresh alone
+  cannot establish that the schedule works.
+
+For a schedule or run warning, inspect active and disabled jobs by function
+across job names. The checks match direct calls in the current database.
+Inspect wrappers separately if the implementation changes.
 
 ```sql
-select extname from pg_extension where extname = 'pg_cron';
-select max(refreshed_at) as last_snapshot_refresh from public.golden_glass_snapshot;
--- Run the following only if pg_cron exists:
-select jobid, jobname, schedule, active
-from cron.job where jobname = 'golden-glass-daily-refresh';
-select d.status, d.start_time, d.end_time
-from cron.job_run_details d join cron.job j using (jobid)
-where j.jobname = 'golden-glass-daily-refresh'
-order by d.start_time desc limit 10;
+select j.jobid, j.jobname, j.schedule, j.active,
+       d.status, d.start_time, d.end_time
+from cron.job j
+left join lateral (
+  select status, start_time, end_time
+  from cron.job_run_details where jobid = j.jobid
+  order by start_time desc limit 3
+) d on true
+where j.database = current_database()
+  and j.command ~* '(refresh_golden_glass_v1|post_due_club_welcomes)'
+order by j.jobid, d.start_time desc;
 ```
 
-If the named job is missing, enable Supabase Cron and register that existing
-job name with schedule `15 8 * * *` and SQL
-`SELECT public.refresh_golden_glass_v1();`. If a job exists, diagnose or repair it
-rather than adding a duplicate. Check the per-region count and timestamp:
+Confirm the target project, job owner, run history and any manual refresh
+before deciding on a repair. Resolve duplicates before enabling another job.
+
+The welcome worker runs every minute. Investigate if no successful run
+finished in the last five minutes, the production club host is unavailable,
+or any pending comment is over five minutes late. Check database logs for
+`queue_club_welcome failed` and inspect the oldest pending due time before
+restarting a worker. Old comments may still post. Successful runs alone
+do not verify delivery.
+
+For a snapshot warning, check the per-region count and timestamp:
 
 ```sql
 select r.slug, count(s.location_id) as ranked_venues, max(s.refreshed_at) as refreshed_at
