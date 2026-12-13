@@ -1,7 +1,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(7);
+SELECT plan(12);
 
 INSERT INTO public.notification_types (id, name) VALUES (1, 'Review'), (2, 'Comment') ON CONFLICT DO NOTHING;
 INSERT INTO public.review_states (id, name) VALUES (1, 'Active') ON CONFLICT DO NOTHING;
@@ -27,5 +27,23 @@ SELECT throws_ok(format('SELECT public.update_review_v3(%s,%L,%L,NULL,NULL,NULL,
  'PT409','Review photo changed. Reopen the review.','stale edit is rejected') FROM published;
 SELECT is(image_url,auth.uid()::text || '/second.jpg','latest photo is preserved') FROM public.reviews WHERE user_id=auth.uid();
 SELECT is(public.publish_review_v3(auth.uid()::text || '/first.jpg'),result,'retry after replacement is safe') FROM published;
+
+-- A member can switch between a store client and a newer client mid-edit.
+CREATE TEMP TABLE legacy AS SELECT public.publish_review_v2(
+ auth.uid()::text || '/legacy.jpg', p_location_name=>'Legacy Test', p_latitude=>49, p_longitude=>-123,
+ p_taste=>4, p_presentation=>4, p_comment=>'legacy') AS result;
+SELECT is((SELECT count(*) FROM public.reviews WHERE user_id=auth.uid()),2::bigint,
+ 'v2 can still publish alongside v3');
+SELECT is(public.update_review_v3((result->>'reviewId')::bigint,auth.uid()::text || '/legacy.jpg',
+ auth.uid()::text || '/upgrade.jpg',(result->>'locationId')::bigint,NULL,NULL,4,4,'updated')->>'comment',
+ 'updated','v3 can replace a legacy photo') FROM legacy;
+SELECT is(public.update_review_v2((result->>'reviewId')::bigint,auth.uid()::text || '/older-client.jpg',
+ (result->>'locationId')::bigint,NULL,NULL,4,4,'legacy edit')->>'comment',
+ 'legacy edit','v2 can edit a review published by v3') FROM published;
+SELECT throws_ok(format('SELECT public.update_review_v3(%s,%L,%L,NULL,NULL,NULL,4,4,%L)',
+ result->>'reviewId',auth.uid()::text || '/second.jpg',auth.uid()::text || '/overwrite.jpg','stale'),
+ 'PT409','Review photo changed. Reopen the review.','v3 detects a stale edit after v2 replaces a photo') FROM published;
+SELECT is(image_url,auth.uid()::text || '/older-client.jpg','legacy replacement remains intact')
+FROM public.reviews WHERE id=(SELECT (result->>'reviewId')::bigint FROM published);
 SELECT * FROM finish();
 ROLLBACK;
