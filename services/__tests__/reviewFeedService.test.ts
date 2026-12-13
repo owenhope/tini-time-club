@@ -1,3 +1,8 @@
+import {
+  getLatestFeedReview,
+  getReviewPage,
+} from "@/services/reviewFeedService";
+
 const mockRpc = jest.fn();
 const mockGetReviewImageUrls = jest.fn();
 const mockGetFeedPage = jest.fn();
@@ -20,8 +25,6 @@ jest.mock("@/services/public-content-service", () => ({
     getFeedPage: (...args: unknown[]) => mockGetFeedPage(...args),
   },
 }));
-
-import { getReviewPage } from "@/services/reviewFeedService";
 
 const review = {
   id: 91,
@@ -68,6 +71,32 @@ describe("getReviewPage", () => {
     mockGetReviewImageUrls.mockResolvedValue({
       "member-1/review.jpg": "https://signed.test/review.jpg",
     });
+  });
+
+  it("checks the People head without requesting photo signatures", async () => {
+    mockRpc.mockResolvedValue({ data: { reviews: [review] }, error: null });
+    await expect(
+      getLatestFeedReview({ viewerId: "viewer", followedOnly: true })
+    ).resolves.toMatchObject({ id: "91" });
+    expect(mockRpc).toHaveBeenCalledWith(
+      "get_feed_page_v1",
+      expect.objectContaining({
+        p_limit: 1,
+        p_followed_only: true,
+        p_viewer: "viewer",
+        p_exclude_blocked: true,
+      })
+    );
+    expect(mockGetReviewImageUrls).not.toHaveBeenCalled();
+  });
+
+  it("checks only the public head for visitors", async () => {
+    mockGetFeedPage.mockResolvedValue({ reviews: [] });
+    await expect(getLatestFeedReview({})).resolves.toBeUndefined();
+    expect(mockGetFeedPage).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 1 })
+    );
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it.each(["member", "visitor"])(

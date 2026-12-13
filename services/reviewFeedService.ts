@@ -76,7 +76,7 @@ const decodePage = (value: unknown): ReviewPage => {
 };
 
 /** Load one stable feed page. All relational data is supplied by one RPC. */
-export async function getReviewPage({
+async function readPage({
   viewerId,
   cursor = null,
   limit = 20,
@@ -107,8 +107,23 @@ export async function getReviewPage({
   });
   if (error) throw error;
 
-  const page = decodePage(data);
-  if (!page.reviews.length) return page;
+  return decodePage(data);
+}
+
+/** Check the same visibility filters without signing member photos or loading mentions. */
+export async function getLatestFeedReview(
+  options: Pick<GetReviewPageOptions, "viewerId" | "followedOnly">
+) {
+  const { reviews } = await readPage({ ...options, limit: 1 });
+  return reviews[0];
+}
+
+export async function getReviewPage(
+  options: GetReviewPageOptions
+): Promise<ReviewPage> {
+  const { viewerId } = options;
+  const page = await readPage(options);
+  if (!viewerId || !page.reviews.length) return page;
 
   // Signing photo URLs and loading mention metadata are independent, so they
   // share one round trip's wait instead of running back to back.

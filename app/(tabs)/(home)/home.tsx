@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import {
   Animated,
+  AppState,
   Platform,
   View,
   Text,
@@ -27,7 +28,17 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import LikeSlider from "@/components/LikeSlider";
 import CommentsSlider from "@/components/CommentsSlider";
 import { setGlobalScrollToTop } from "@/utils/scrollUtils";
-import { getReviewPage, type ReviewCursor } from "@/services/reviewFeedService";
+import {
+  newerThan,
+  rememberClubHead,
+  openClubFeed,
+  type HomePage,
+} from "@/services/feedPosition";
+import {
+  getLatestFeedReview,
+  getReviewPage,
+  type ReviewCursor,
+} from "@/services/reviewFeedService";
 import {
   addReviewComment,
   deleteReviewComment,
@@ -75,8 +86,8 @@ const PAGE_SIZE = 20; // Increased from 10 to 20 for smoother scrolling
 const MAX_CACHED_ITEMS = 100; // Increased from 50 to 100 to accommodate larger page size
 const END_REACHED_THRESHOLD = 0.3;
 const REFRESH_THRESHOLD = 100; // ms
-// How long the feed may sit unfocused before a re-focus triggers a refresh.
-const FOCUS_REFRESH_AFTER = 2 * 60 * 1000; // 2 minutes
+// Check for new posts only while the feed is visible.
+const FEED_CHECK_INTERVAL = 2 * 60 * 1000; // 2 minutes
 // How far past the top a pull has to travel to count as pull-to-refresh —
 // roughly where UIRefreshControl's own trigger sits.
 const PULL_REFRESH_DISTANCE = 90;
@@ -160,13 +171,14 @@ function ViewerFeed({
   const latestFeedRequestRef = useRef(0);
   const latestCardsRequestRef = useRef(0);
   const requestPending = useRef(false);
-  const headLoadedAt = useRef<number | null>(null);
+  const headCheckedAt = useRef<number | null>(null);
   const lastPageAt = useRef(0);
 
   // Direct state management to avoid re-render issues
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [hasNewPosts, setHasNewPosts] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState(0);
   const [nextCursor, setNextCursor] = useState<ReviewCursor | null>(null);
@@ -199,12 +211,12 @@ function ViewerFeed({
   const profileId = profile?.id;
   const loadReviews = useCallback(
     // `silent` refreshes the data without the spinners — used by the
-    // focus-staleness refresh so returning to the feed doesn't flash a
-    // loading state over content that's already on screen.
+    // manual refresh and post redirects when the feed is already visible.
     async (
       refresh = false,
       silent = false,
-      sourceOverride: FeedSource = feedSource
+      sourceOverride: FeedSource = feedSource,
+      restorePosition = false
     ) => {
       const source = isScreenshotFeed ? "club" : sourceOverride;
 
@@ -271,15 +283,17 @@ function ViewerFeed({
           screenshotUserId = screenshotProfile.id;
         }
 
-        const pageResult = await withTimeout(
-          getReviewPage({
-            viewerId: profileId,
-            cursor: refresh ? null : nextCursor,
-            userId: screenshotUserId,
-            followedOnly: source === "people",
-            limit: PAGE_SIZE,
-            excludeBlocked: true,
-          }),
+        const pageResult: HomePage = await withTimeout(
+          restorePosition && !isScreenshotFeed && source === "club"
+            ? openClubFeed({ viewerId: profileId, limit: PAGE_SIZE })
+            : getReviewPage({
+                viewerId: profileId,
+                cursor: refresh ? null : nextCursor,
+                userId: screenshotUserId,
+                followedOnly: source === "people",
+                limit: PAGE_SIZE,
+                excludeBlocked: true,
+              }),
           25_000
         );
         const reviewsDataFromDB = pageResult.reviews;
@@ -300,6 +314,9 @@ function ViewerFeed({
         // Update state
         if (refresh) {
           setReviews(limitRefreshedReviews(reviewsWithUrls));
+          setHasNewPosts(Boolean(pageResult.newPosts));
+          if (source === "club" && !isScreenshotFeed && !pageResult.newPosts)
+            void rememberClubHead(profileId, reviewsWithUrls[0]);
         } else {
           setReviews((prev) => [...prev, ...reviewsWithUrls]);
         }
@@ -308,7 +325,7 @@ function ViewerFeed({
         setNextCursor(pageResult.nextCursor);
         setHasMore(pageResult.hasMore);
         lastPageAt.current = Date.now();
-        if (refresh) headLoadedAt.current = lastPageAt.current;
+        if (refresh) headCheckedAt.current = lastPageAt.current;
 
         if (refresh) setFirstLoadDone(true);
       } catch (error) {
@@ -318,7 +335,7 @@ function ViewerFeed({
         // not a crash. reportError intentionally opens React Native's red
         // developer overlay, which made a routine 404 impossible to dismiss.
         warn("[Feed] Unable to load reviews:", error);
-        headLoadedAt.current = null;
+        headCheckedAt.current = null;
         setError(FEED_LOAD_ERROR_MESSAGE);
         // An empty FlatList calls onEndReached while it is measuring itself.
         // Stop pagination until an explicit refresh succeeds, or one failed
@@ -379,43 +396,88 @@ function ViewerFeed({
     void refreshPostedReview();
   }, [feedRefreshToken, loadReviews, profile?.id, scrollToTop]);
 
-  // Read the latest page on focus without treating pagination or clearing
-  // the list during a source switch as another navigation event.
   const focusState = useRef({
     loadReviews,
-    count: reviews.length,
+    head: reviews[0],
+    feedSource,
+    hasNewPosts,
   });
   useLayoutEffect(() => {
     focusState.current = {
       loadReviews,
-      count: reviews.length,
+      head: reviews[0],
+      feedSource,
+      hasNewPosts,
     };
-  }, [loadReviews, reviews.length]);
+  }, [loadReviews, reviews, feedSource, hasNewPosts]);
 
   useFocusEffect(
     useCallback(() => {
       void refreshUnseenCount();
-      // Refresh on focus only when the feed has actually gone stale. Doing it
-      // unconditionally cleared the caches and reset scroll position every
-      // time the user tabbed away and back, even seconds later.
-      const current = focusState.current;
-      const isStale =
-        headLoadedAt.current === null ||
-        Date.now() - headLoadedAt.current > FOCUS_REFRESH_AFTER;
-      if (!requestPending.current && isStale) {
-        // Silent: the stale content is already visible; swap it in place
-        // instead of flashing a spinner on every return to the feed.
-        void current.loadReviews(true, current.count > 0);
-      }
+      let disposed = false;
+      let checking = false;
+      const check = async (resume = false) => {
+        if (disposed || checking || requestPending.current || isScreenshotFeed)
+          return;
+        const current = focusState.current;
+        if (current.hasNewPosts) return;
+        if (
+          headCheckedAt.current !== null &&
+          !resume &&
+          Date.now() - headCheckedAt.current < FEED_CHECK_INTERVAL
+        )
+          return;
+        if (!current.head) {
+          void current.loadReviews(
+            true,
+            false,
+            current.feedSource,
+            latestFeedRequestRef.current === 0
+          );
+          return;
+        }
+        const generation = latestFeedRequestRef.current;
+        checking = true;
+        try {
+          const latest = await withTimeout(
+            getLatestFeedReview({
+              viewerId: profileId,
+              followedOnly: current.feedSource === "people",
+            }),
+            15000
+          );
+          if (disposed || generation !== latestFeedRequestRef.current) return;
+          headCheckedAt.current = Date.now();
+          if (latest && newerThan(latest, current.head)) setHasNewPosts(true);
+        } catch {
+          // A failed background check must leave the visible list usable.
+        } finally {
+          checking = false;
+        }
+      };
+      void check();
+      let backgrounded = AppState.currentState === "background";
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "background") backgrounded = true;
+        if (state === "active" && backgrounded) {
+          backgrounded = false;
+          void check(true);
+        }
+      });
+      const timer = setInterval(() => {
+        if (AppState.currentState === "active") void check();
+      }, FEED_CHECK_INTERVAL);
       setGlobalScrollToTop(scrollToTop);
-
       return () => {
+        disposed = true;
+        clearInterval(timer);
+        subscription.remove();
         setGlobalScrollToTop(null);
       };
-    }, [refreshUnseenCount, scrollToTop])
+    }, [refreshUnseenCount, scrollToTop, profileId, isScreenshotFeed])
   );
 
-  // The pull gesture is the only writer of `refreshing`, and it always
+  // The manual refresh handler owns `refreshing` and always
   // clears its own flag. Routing it through loadReviews let a superseded
   // request strand the native control mid-refresh, which both shifted the
   // header down permanently and stopped pull-to-refresh from ever firing
@@ -479,6 +541,7 @@ function ViewerFeed({
   const toggleFeedSource = useCallback(() => {
     if (!requireMembership("people-feed")) return;
     const nextSource: FeedSource = feedSource === "club" ? "people" : "club";
+    setHasNewPosts(false);
     setFeedSource(nextSource);
     setReviews([]);
     setPage(0);
@@ -640,37 +703,49 @@ function ViewerFeed({
     styles,
   ]);
 
-  // Memoized footer component for loading more
-  /**
-   * The club's welcome block, in the system's flat-colour register: an
-   * uppercase tracked eyebrow over a lowercase display headline, which is the
-   * wordmark's own voice.
-   */
-  const renderFeedHeader = useCallback(
-    () => (
-      <View style={styles.feedHeader}>
-        <TouchableOpacity
-          style={styles.feedSourceButton}
-          onPress={toggleFeedSource}
-          activeOpacity={0.78}
-          accessibilityRole="button"
-          accessibilityLabel={`Showing ${
-            feedSource === "club" ? "From the Club" : "Your people"
-          }. Tap to switch feed source.`}
-        >
-          <View style={styles.feedSourceText}>
-            <Text style={styles.feedSourceEyebrow}>Feed</Text>
-            <View style={styles.feedSourceTitleRow}>
-              <Text style={styles.feedSourceTitle}>
-                {feedSource === "club" ? "From the Club" : "Your people"}
-              </Text>
-              <Ionicons name="repeat" size={14} color={colors.accent} />
-            </View>
+  const newPostsPill =
+    hasNewPosts && !refreshing ? (
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="New posts"
+        accessibilityHint="Tap or pull down to refresh the feed"
+        hitSlop={8}
+        style={styles.newPosts}
+        onPress={() => {
+          scrollToTop();
+          void onRefresh();
+        }}
+      >
+        <Ionicons name="arrow-up" size={16} color={colors.onAccent} />
+        <AppText variant="label" tone="onAccent">
+          New posts
+        </AppText>
+      </TouchableOpacity>
+    ) : null;
+
+  const feedHeader = (
+    <View style={styles.feedHeader}>
+      <TouchableOpacity
+        style={styles.feedSourceButton}
+        onPress={toggleFeedSource}
+        activeOpacity={0.78}
+        accessibilityRole="button"
+        accessibilityLabel={`Showing ${
+          feedSource === "club" ? "From the Club" : "Your people"
+        }. Tap to switch feed source.`}
+      >
+        <View style={styles.feedSourceText}>
+          <Text style={styles.feedSourceEyebrow}>Feed</Text>
+          <View style={styles.feedSourceTitleRow}>
+            <Text style={styles.feedSourceTitle}>
+              {feedSource === "club" ? "From the Club" : "Your people"}
+            </Text>
+            <Ionicons name="repeat" size={14} color={colors.accent} />
           </View>
-        </TouchableOpacity>
-      </View>
-    ),
-    [colors.accent, feedSource, styles, toggleFeedSource]
+        </View>
+      </TouchableOpacity>
+      {!isCollapsed && newPostsPill}
+    </View>
   );
 
   const renderFooter = useCallback(() => {
@@ -991,7 +1066,7 @@ function ViewerFeed({
           paddingTop: headerHeight,
           paddingBottom: tabBarInset,
         }}
-        ListHeaderComponent={renderFeedHeader()}
+        ListHeaderComponent={feedHeader}
         ListEmptyComponent={renderEmpty}
         ListFooterComponent={renderFooter}
         removeClippedSubviews={process.env.EXPO_OS === "android"}
@@ -1013,6 +1088,10 @@ function ViewerFeed({
           pointerEvents="none"
         >
           <ActivityIndicator size="small" color={colors.accent} />
+        </View>
+      ) : isCollapsed && newPostsPill ? (
+        <View style={[styles.floatingPosts, { top: insets.top + 64 }]}>
+          {newPostsPill}
         </View>
       ) : null}
 
@@ -1082,12 +1161,31 @@ const useStyles = makeStyles((t) => ({
     borderColor: t.colors.border,
     ...t.elevation.card,
   },
+  floatingPosts: {
+    position: "absolute",
+    alignSelf: "center",
+    zIndex: 20,
+  },
+  newPosts: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: t.spacing.xs,
+    borderRadius: t.radius.pill,
+    paddingHorizontal: t.spacing.lg,
+    paddingVertical: t.spacing.sm,
+    backgroundColor: t.colors.accent,
+    ...t.elevation.card,
+  },
   feedHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: t.spacing.sm,
     paddingTop: t.spacing.lg,
     paddingBottom: t.spacing.md,
     paddingHorizontal: t.spacing.gutter,
   },
   feedSourceButton: {
+    flex: 1,
     minHeight: 44,
     paddingVertical: t.spacing.xs,
     flexDirection: "row" as const,

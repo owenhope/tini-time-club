@@ -1,9 +1,20 @@
 import React from "react";
-import { FlatList, Text } from "react-native";
+import { AppState, FlatList, Text, type AppStateStatus } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 import Home from "@/app/(tabs)/(home)/home";
 
+const mockPositions = new Map<string, string>();
+const mockLatest = jest.fn();
+jest.mock("@react-native-async-storage/async-storage", () => ({
+  getItem: async (key: string) => mockPositions.get(key) ?? null,
+  setItem: async (key: string, value: string) => {
+    mockPositions.set(key, value);
+  },
+  removeItem: async (key: string) => {
+    mockPositions.delete(key);
+  },
+}));
 const mockGetReviews = jest.fn(
   (_options?: Record<string, unknown>) => new Promise(() => undefined)
 );
@@ -92,6 +103,7 @@ jest.mock("@/services/databaseService", () => ({
 }));
 
 jest.mock("@/services/reviewFeedService", () => ({
+  getLatestFeedReview: (options: unknown) => mockLatest(options),
   getReviewPage: async (options: Record<string, unknown>) => ({
     reviews: await mockGetReviews(options),
     nextCursor: mockPageHasMore ? { insertedAt: "cursor", id: "cursor" } : null,
@@ -224,12 +236,26 @@ jest.mock("@/theme", () => {
 describe("Feed startup loading", () => {
   let renderer: ReactTestRenderer | undefined;
 
+  let change: ((state: AppStateStatus) => void) | undefined;
   beforeEach(() => {
+    jest
+      .spyOn(AppState, "addEventListener")
+      .mockImplementation((_event, cb) => {
+        change = cb;
+        return {
+          remove: () => {
+            change = undefined;
+          },
+        };
+      });
+
     mockFocused = true;
     mockRefreshToken = undefined;
     mockPageHasMore = false;
     mockVenueCards = [];
     mockVenueCardsLoader = null;
+    mockPositions.clear();
+    mockLatest.mockReset().mockResolvedValue(null);
     mockGetReviews.mockReset();
     mockGetReviews.mockImplementation(() => new Promise(() => undefined));
     mockOpenMembership.mockClear();
@@ -247,6 +273,7 @@ describe("Feed startup loading", () => {
 
   afterEach(() => {
     act(() => renderer?.unmount());
+    jest.restoreAllMocks();
   });
 
   it("starts only one first-page request when the Feed mounts focused", async () => {
@@ -267,6 +294,130 @@ describe("Feed startup loading", () => {
       renderer!.update(<Home />);
     });
   };
+
+  const old = { id: "10", user_id: "one", inserted_at: "2026-01-01T00:00:00Z" };
+  const recent = { ...old, id: "11", inserted_at: "2026-01-02T00:00:00Z" };
+  const visible = () =>
+    renderer!.root
+      .findByType(FlatList)
+      .props.data.filter(isReviewItem)
+      .map(reviewIdOf);
+  const pill = () =>
+    renderer!.root.findAllByProps({ accessibilityLabel: "New posts" });
+
+  it("restores the last visible head on cold launch until the pill is tapped", async () => {
+    mockGetReviews
+      .mockResolvedValueOnce([old])
+      .mockResolvedValue([recent, old]);
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    expect(pill()).toHaveLength(0);
+    act(() => renderer!.unmount());
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    expect(visible()).toEqual(["10"]);
+    expect(pill().length).toBeGreaterThan(0);
+    await act(async () => {
+      pill()[0].props.onPress();
+    });
+    expect(visible()).toEqual(["11", "10"]);
+    expect(pill()).toHaveLength(0);
+    expect(mockGetReviews).toHaveBeenCalledTimes(3);
+  });
+
+  it("checks on foreground without moving the list and clears the pill on pull", async () => {
+    mockGetReviews
+      .mockResolvedValueOnce([old])
+      .mockResolvedValue([recent, old]);
+    mockLatest.mockResolvedValueOnce(old).mockResolvedValueOnce(recent);
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    const resume = () =>
+      act(async () => {
+        change?.("background");
+        change?.("active");
+      });
+    await resume();
+    expect(pill()).toHaveLength(0);
+    await resume();
+    expect(visible()).toEqual(["10"]);
+    expect(pill().length).toBeGreaterThan(0);
+    await act(async () => {
+      renderer!.root
+        .findByType(FlatList)
+        .props.onScroll({ nativeEvent: { contentOffset: { y: -150 } } });
+    });
+    expect(visible()).toEqual(["11", "10"]);
+    expect(pill()).toHaveLength(0);
+    expect(mockGetReviews).toHaveBeenCalledTimes(2);
+  });
+
+  it("restores the old top post even when a whole page arrived while away", async () => {
+    mockPageHasMore = true;
+    mockGetReviews
+      .mockResolvedValueOnce([old])
+      .mockResolvedValueOnce([recent])
+      .mockResolvedValueOnce([old]);
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    act(() => renderer!.unmount());
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    expect(mockGetReviews).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        cursor: { id: "11", insertedAt: old.inserted_at },
+      })
+    );
+    expect(visible()).toEqual(["10"]);
+    expect(pill().length).toBeGreaterThan(0);
+  });
+
+  it("does not reuse a different viewer's bookmark", async () => {
+    mockGetReviews
+      .mockResolvedValueOnce([old])
+      .mockResolvedValueOnce([recent, old]);
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    mockProfile = { ...mockProfile!, id: "member-2" };
+    await act(async () => {
+      renderer!.update(<Home />);
+    });
+    expect(visible()).toEqual(["11", "10"]);
+    expect(pill()).toHaveLength(0);
+  });
+
+  it("ignores a Club check that resolves after the switch to People", async () => {
+    const pending = deferred<typeof recent>();
+    mockLatest.mockReturnValueOnce(pending.promise);
+    mockGetReviews.mockResolvedValue([old]);
+    await act(async () => {
+      renderer = create(<Home />);
+    });
+    await act(async () => {
+      change?.("background");
+      change?.("active");
+    });
+    expect(mockLatest).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      renderer!.root
+        .findByProps({
+          accessibilityLabel:
+            "Showing From the Club. Tap to switch feed source.",
+        })
+        .props.onPress();
+    });
+    await act(async () => {
+      pending.resolve(recent);
+      await pending.promise;
+    });
+    expect(pill()).toHaveLength(0);
+  });
 
   it("shares the pending first page across quick tab switches", async () => {
     await act(async () => {
@@ -316,7 +467,7 @@ describe("Feed startup loading", () => {
     expect(renderer!.root.findAllByType(FlatList)).toHaveLength(0);
   });
 
-  it("coalesces two end notifications and still refreshes the stale head after paging", async () => {
+  it("coalesces two end notifications and checks for new posts without dropping pages after paging", async () => {
     mockPageHasMore = true;
     mockGetReviews
       .mockResolvedValue([{ id: "first", user_id: "one" }])
@@ -334,10 +485,17 @@ describe("Feed startup loading", () => {
       });
       expect(mockGetReviews).toHaveBeenCalledTimes(2);
       await refocus();
-      expect(mockGetReviews).toHaveBeenCalledTimes(3);
-      expect(mockGetReviews).toHaveBeenLastCalledWith(
-        expect.objectContaining({ cursor: null })
-      );
+      expect(mockGetReviews).toHaveBeenCalledTimes(2);
+      expect(mockLatest).toHaveBeenCalledWith({
+        viewerId: "member-1",
+        followedOnly: false,
+      });
+      expect(
+        renderer!.root
+          .findByType(FlatList)
+          .props.data.filter(isReviewItem)
+          .map(reviewIdOf)
+      ).toEqual(["first", "next"]);
     } finally {
       clock.mockRestore();
     }
