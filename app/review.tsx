@@ -37,15 +37,15 @@ import PresentationInput from "@/components/PresentationInput";
 import SelectableOptionsInput from "@/components/SelectableOptionsInput";
 import ReviewItem from "@/components/ReviewItem";
 import CelebrationModal from "@/components/CelebrationModal";
+import { PhotoUploadError } from "@/utils/photoUpload";
 import {
-  preparePhotoUpload,
-  PhotoUploadError,
-  photoStorageError,
-} from "@/utils/photoUpload";
+  ReviewPhotoSelection,
+  uploadReviewImage,
+  removeReviewImage,
+} from "@/services/reviewPhotoSelection";
 import { useProfile } from "@/context/profile-context";
 import { useMembership } from "@/context/membership-context";
 import { AppText } from "@/components/shared";
-import { supabase } from "@/utils/supabase";
 import databaseService from "@/services/databaseService";
 import AnalyticService from "@/services/analyticsService";
 import { makeStyles, useTheme } from "@/theme";
@@ -73,14 +73,12 @@ import {
   ReviewPublishingError,
 } from "@/services/reviewPublishingService";
 import {
+  ReviewPhotoConflictError,
   submitEditedReview,
   submitNewReview,
   type ReviewComposerLocation,
 } from "@/utils/reviewComposerSubmission";
-import {
-  REVIEW_IMAGE_UPLOAD_OPTIONS,
-  type ReviewImageSource,
-} from "@/utils/reviewImage";
+import { type ReviewImageSource } from "@/utils/reviewImage";
 import MentionInput from "@/components/mentions/MentionInput";
 import type { MentionSpan } from "@/types/types";
 import { fetchMentionSpans } from "@/services/mentionService";
@@ -246,13 +244,9 @@ function ReviewComposer() {
   const [celebrationPassportPoints, setCelebrationPassportPoints] = useState<
     number | null
   >(null);
-  // Includes the review just posted; read once the member is back on the feed.
-  const pendingUpload = useRef<{
-    member: string;
-    photo: string;
-    path: string;
-  } | null>(null);
+  const selection = useRef<ReviewPhotoSelection | null>(null);
   const submitting = useRef(false);
+  // Includes the review just posted; read once the member is back on the feed.
   const postedReviewCountRef = useRef(0);
   const [captionMentions, setCaptionMentions] = useState<MentionSpan[]>([]);
   /** True when the edit flow could not load the review's stored mentions. */
@@ -432,7 +426,7 @@ function ReviewComposer() {
   const animatedStyle = { opacity };
 
   const discardReview = () => {
-    pendingUpload.current = null;
+    selection.current = null;
     dispatchFlow({ type: "reset" });
     setPhoto(null);
     setPhotoDimensions(null);
@@ -612,33 +606,6 @@ function ReviewComposer() {
     }
   };
 
-  const uploadImage = async (userId: string) => {
-    try {
-      if (!photo) {
-        reportError("No photo to upload");
-        return null;
-      }
-
-      const fileData = await preparePhotoUpload("review_images", photo);
-      const randomFileName = `${Math.random()
-        .toString(36)
-        .substring(2, 15)}.jpg`;
-      const filePath = `${userId}/${randomFileName}`;
-
-      const { data, error } = await supabase.storage
-        .from("review_images")
-        .upload(filePath, fileData, REVIEW_IMAGE_UPLOAD_OPTIONS);
-
-      if (error) throw photoStorageError("review_images", error);
-
-      return data.path;
-    } catch (error) {
-      if (error instanceof PhotoUploadError) throw error;
-      reportError("Exception while uploading image:", error);
-      return null;
-    }
-  };
-
   const retryLoadOptions = async () => {
     setOptionsError(null);
     await Promise.all([getTypes(), getSpirits()]);
@@ -682,13 +649,6 @@ function ReviewComposer() {
     );
   };
 
-  const removeReviewImage = async (imagePath: string) => {
-    const { error } = await supabase.storage
-      .from("review_images")
-      .remove([imagePath]);
-    if (error) reportError("Error removing review image:", error);
-  };
-
   const handleUpdateReview = async () => {
     if (!profile || !editReviewId || !originalImagePath) return;
 
@@ -718,7 +678,7 @@ function ReviewComposer() {
         {
           uploadImage: () => {
             setSubmissionMessage("Uploading new image...");
-            return uploadImage(profile.id);
+            return uploadReviewImage(profile.id, photo);
           },
           removeImage: removeReviewImage,
           resolveLocationId: () => {
@@ -745,11 +705,8 @@ function ReviewComposer() {
       }
       reportError("Error updating review:", error);
       setSubmitError(
-        typeof error === "object" &&
-          error &&
-          "code" in error &&
-          error.code === "PT409"
-          ? "The photo changed since you opened this review. Reopen it to edit the latest version."
+        error instanceof ReviewPhotoConflictError
+          ? error.message
           : "We couldn't save your changes. Please try again."
       );
       setIsSubmitting(false);
@@ -767,6 +724,9 @@ function ReviewComposer() {
     try {
       setIsSubmitting(true);
       setSubmitError(null);
+      const currentSelection = selection.current;
+      if (!currentSelection)
+        throw new ReviewPublishingError("upload", "Choose a photo.");
       submission = await submitNewReview(
         {
           location: selectedLocation,
@@ -779,20 +739,7 @@ function ReviewComposer() {
         },
         {
           publishReview,
-          uploadImage: async () => {
-            const pending = pendingUpload.current;
-            if (pending?.member === profile.id && pending.photo === photo)
-              return pending.path;
-            const path = await uploadImage(profile.id);
-            if (path && photo)
-              pendingUpload.current = { member: profile.id, photo, path };
-            return path;
-          },
-          removeImage: async (path) => {
-            if (pendingUpload.current?.path === path)
-              pendingUpload.current = null;
-            await removeReviewImage(path);
-          },
+          ...currentSelection.attempt(profile.id),
           onStage: (stage) => {
             if (stage === "upload") setSubmissionMessage("Uploading image...");
             if (stage === "database")
@@ -827,7 +774,7 @@ function ReviewComposer() {
       return;
     }
 
-    pendingUpload.current = null;
+    selection.current = null;
     setSubmissionMessage("Review created successfully!");
     postedReviewCountRef.current = (profile.review_count ?? 0) + 1;
     await databaseService.clearReviewCaches();
@@ -963,6 +910,7 @@ function ReviewComposer() {
   };
 
   const returnToCamera = () => {
+    selection.current = null;
     setPhoto(null);
     setPhotoDimensions(null);
     dispatchFlow({ type: "returnToCamera" });
@@ -1018,6 +966,7 @@ function ReviewComposer() {
               ) : undefined
             }
             onCapture={(captured) => {
+              selection.current = new ReviewPhotoSelection(captured.uri);
               setPhoto(captured.uri);
               setPhotoDimensions({
                 width: captured.width,

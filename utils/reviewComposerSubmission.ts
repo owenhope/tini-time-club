@@ -99,6 +99,15 @@ export interface ReviewComposerEditInput {
   mentions: MentionSpan[] | null;
 }
 
+export class ReviewPhotoConflictError extends Error {
+  constructor(cause: unknown) {
+    super(
+      "The photo changed since you opened this review. Reopen it to edit the latest version.",
+      { cause }
+    );
+  }
+}
+
 export interface ReviewComposerEditResult {
   locationId: string | number | null;
 }
@@ -145,6 +154,14 @@ export async function submitEditedReview(
     if (uploadedImagePath && (!writeStarted || isWriteRejected(error))) {
       await dependencies.removeImage(uploadedImagePath);
     }
+    if (
+      writeStarted &&
+      typeof error === "object" &&
+      error &&
+      "code" in error &&
+      error.code === "PT409"
+    )
+      throw new ReviewPhotoConflictError(error);
     throw error;
   }
 

@@ -1,3 +1,4 @@
+import { ReviewPhotoSelection } from "@/services/reviewPhotoSelection";
 import { clearMemberPoints } from "@/utils/memberPoints";
 const mockRpc = jest.fn();
 
@@ -160,6 +161,73 @@ describe("publishReview", () => {
         removeImage: async () => undefined,
       })
     ).resolves.toMatchObject({ passportPoints: 500, rankUp: null });
+  });
+
+  it("protects a possibly committed photo across a denial and a successful retry", async () => {
+    const upload = jest
+      .fn()
+      .mockResolvedValueOnce("member-1/first.jpg")
+      .mockResolvedValueOnce("member-1/next.jpg");
+    const remove = jest.fn();
+    const selection = new ReviewPhotoSelection(
+      "file://camera.jpg",
+      upload,
+      remove
+    );
+    mockRpc
+      .mockRejectedValueOnce(new Error("connection lost"))
+      .mockResolvedValueOnce({ data: null, error: { code: "42501" } })
+      .mockResolvedValueOnce({
+        data: {
+          reviewId: 91,
+          locationId: 42,
+          locationName: "Test",
+          reviewCount: 1,
+        },
+        error: null,
+      });
+    const submit = () => publishReview(draft, selection.attempt("member-1"));
+    await expect(submit()).rejects.toThrow();
+    await expect(submit()).rejects.toThrow();
+    expect(remove).not.toHaveBeenCalled();
+    await expect(submit()).resolves.toMatchObject({
+      imagePath: "member-1/first.jpg",
+    });
+    expect(upload).toHaveBeenCalledTimes(1);
+
+    const replacement = new ReviewPhotoSelection(
+      "file://camera.jpg",
+      upload,
+      remove
+    );
+    await expect(replacement.attempt("member-1").uploadImage()).resolves.toBe(
+      "member-1/next.jpg"
+    );
+  });
+
+  it("discards a fresh rejected upload and keeps retries scoped to the member", async () => {
+    const upload = jest
+      .fn()
+      .mockResolvedValueOnce("a/first.jpg")
+      .mockResolvedValueOnce("a/new.jpg")
+      .mockResolvedValueOnce("b/new.jpg");
+    const remove = jest.fn();
+    const selection = new ReviewPhotoSelection(
+      "file://camera.jpg",
+      upload,
+      remove
+    );
+    mockRpc.mockResolvedValueOnce({ data: null, error: { code: "22023" } });
+    await expect(
+      publishReview(draft, selection.attempt("a"))
+    ).rejects.toThrow();
+    expect(remove).toHaveBeenCalledWith("a/first.jpg");
+    await expect(selection.attempt("a").uploadImage()).resolves.toBe(
+      "a/new.jpg"
+    );
+    await expect(selection.attempt("b").uploadImage()).resolves.toBe(
+      "b/new.jpg"
+    );
   });
 
   it("deletes the uploaded image when the transaction fails", async () => {

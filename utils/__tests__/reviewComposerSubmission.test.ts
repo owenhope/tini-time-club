@@ -139,7 +139,7 @@ describe("review composer submission orchestration", () => {
             },
           }
         )
-      ).rejects.toThrow("update failed");
+      ).rejects.toThrow(code === "PT409" ? "Reopen it" : "update failed");
 
       if (remove) expect(removeImage).toHaveBeenCalledWith("member-1/new.jpg");
       else expect(removeImage).not.toHaveBeenCalled();
