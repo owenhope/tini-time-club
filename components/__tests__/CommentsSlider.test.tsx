@@ -22,6 +22,9 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
   setItem: jest.fn(() => Promise.resolve()),
 }));
 
+const mockScrollToIndex = jest.fn();
+const mockScrollToOffset = jest.fn();
+
 jest.mock("@gorhom/bottom-sheet", () => {
   const ReactActual = jest.requireActual<typeof import("react")>("react");
   const { TextInput, View: RNView } =
@@ -34,8 +37,13 @@ jest.mock("@gorhom/bottom-sheet", () => {
       footerComponent?.({ animatedFooterPosition: { value: 0 } })
     );
   const SheetList = ReactActual.forwardRef(
-    ({ data, renderItem, ListEmptyComponent }: any, _ref: any) =>
-      ReactActual.createElement(
+    ({ data, renderItem, ListEmptyComponent }: any, ref: any) => {
+      ReactActual.useImperativeHandle(ref, () => ({
+        scrollToIndex: mockScrollToIndex,
+        scrollToOffset: mockScrollToOffset,
+        scrollToEnd: jest.fn(),
+      }));
+      return ReactActual.createElement(
         RNView,
         null,
         data.length
@@ -47,7 +55,8 @@ jest.mock("@gorhom/bottom-sheet", () => {
               )
             )
           : ListEmptyComponent
-      )
+      );
+    }
   );
   return {
     __esModule: true,
@@ -195,6 +204,50 @@ beforeEach(() => {
   setCommentLiked.mockResolvedValue(undefined);
   reportComment.mockResolvedValue("created");
   mockSearchMentionCandidates.mockResolvedValue([]);
+});
+
+it("bounds a deep-link scroll retry and cancels it when switching reviews", async () => {
+  jest.useFakeTimers();
+  const slider = (id: string) => (
+    <ThemeProvider>
+      <CommentsSlider
+        review={{ ...review, id }}
+        initialCommentId={22}
+        onClose={jest.fn()}
+      />
+    </ThemeProvider>
+  );
+  let tree!: renderer.ReactTestRenderer;
+  try {
+    await act(async () => {
+      tree = renderer.create(slider("9"));
+    });
+    const fail = () =>
+      tree.root
+        .find((node) => !!node.props.onScrollToIndexFailed)
+        .props.onScrollToIndexFailed({ index: 0, averageItemLength: 50 });
+    act(() => {
+      jest.advanceTimersByTime(100);
+      fail();
+      jest.advanceTimersByTime(120);
+      fail();
+      jest.advanceTimersByTime(120);
+    });
+    expect(mockScrollToIndex).toHaveBeenCalledTimes(2);
+    await act(async () => tree.update(slider("10")));
+    act(() => {
+      jest.advanceTimersByTime(100);
+      fail();
+    });
+    await act(async () => tree.update(slider("11")));
+    act(() => {
+      jest.advanceTimersByTime(125);
+    });
+    expect(mockScrollToIndex).toHaveBeenCalledTimes(4);
+  } finally {
+    act(() => tree?.unmount());
+    jest.useRealTimers();
+  }
 });
 
 it("optimistically toggles a comment heart and hides a zero count", async () => {

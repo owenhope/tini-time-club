@@ -188,6 +188,7 @@ export default function CommentsSlider({
   const [mentionSuggestions, setMentionSuggestions] =
     useState<MentionSuggestionState | null>(null);
   const listRef = useRef<FlatList>(null);
+  const retryScroll = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingLikes = useRef(new Set<number>());
 
   useEffect(() => {
@@ -263,6 +264,8 @@ export default function CommentsSlider({
     return () => {
       cancelled = true;
       clearTimeout(scrollTimer);
+      if (retryScroll.current !== null) clearTimeout(retryScroll.current);
+      retryScroll.current = null;
     };
   }, [initialCommentId, profile?.id, review.id, reloadToken]);
 
@@ -673,13 +676,20 @@ export default function CommentsSlider({
               },
             ]}
             onScrollToIndexFailed={({ index, averageItemLength }) => {
+              // Keep the handle after it fires so a second failure stops here.
+              if (
+                retryScroll.current !== null ||
+                initialCommentId == null ||
+                String(comments[index]?.id) !== String(initialCommentId)
+              )
+                return;
               // Deep-link targets can sit past the initially measured rows;
               // approximate, let the list render, then retry precisely.
               listRef.current?.scrollToOffset({
                 offset: averageItemLength * index,
                 animated: false,
               });
-              setTimeout(() => {
+              retryScroll.current = setTimeout(() => {
                 listRef.current?.scrollToIndex({
                   index,
                   animated: true,
