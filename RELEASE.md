@@ -366,11 +366,64 @@ builds without telling them to update. Until most installs run 4.9.2 or newer,
 keep backend changes compatible with older builds anyway, because those builds
 never see the gate.
 
+## Review and admin refactor rollout
+
+Preparation ends at the release decision. Keep the mobile, database and web
+rollouts separate. A push to main may publish the website. Record the last
+working web deployment, per-platform build numbers, runtime versions, OTA
+groups and database migration history before any approved change.
+
+1. Compare the target project and branch with the release environment.
+   Stage only the approved versions in an isolated migration directory.
+   Stop on unexpected drift or a dry run that lists any other version.
+   Check migration history after each stage. Never replay the index cleanup
+   (`20261211223000`) just because it appears between release migrations.
+2. Before distributing **any** client using v3, including an OTA, apply
+   `20261211220000_review_photo_integrity.sql` separately. Keep v2 available.
+   On development, run `review_photo_integrity.test.sql` to verify retries,
+   mixed-version edits and stale-photo conflicts. On the target verify
+   authenticated access to both versions, anonymous denial and private
+   receipts. A v2 edit can still overwrite a concurrent edit. Only v3 checks
+   the expected photo. Keep Storage limits unchanged until older uploader
+   compatibility has been verified separately.
+3. For the website, verify the service-only sitemap and Members RPCs
+   (`20261211230000`, `20261211231000`). Compare the sitemap with visible
+   venues and all seven member totals with the previous reads. Apply
+   `20261211232000_admin_marketing_screens.sql` before enabling the new
+   admin tracker. Verify the four Marketing rankings and absence of Health.
+   Keep historical events. Check signed-out redirects, signed-in pages,
+   guide invalidation and private profile exclusion before proceeding.
+4. Test the candidate on physical iOS and Android devices against development.
+   Include a cold cache, sign-in and switching accounts, interrupted photo
+   publication and retry, edit conflict, pagination, comments and sign-out.
+   Confirm the same tests on representative supported store builds. Check
+   native dependencies and runtime against each installed binary before
+   selecting a distribution method. Obtain explicit release approval.
+
+### Monitoring and rollback
+
+Compare errors, request latency, duplicate submissions, missing photos and
+admin event failures with the pre-release baseline after each stage.
+Stop expansion on any data loss, visibility regression, login failure, v2
+regression or sustained error increase. Keep the minimum version unchanged.
+
+- **Web** — restore the last verified deployment and recheck public visibility,
+  redirects and operator access. Keep the additive RPCs and historical events.
+- **Mobile** — halt phased releases. For OTA, restore the previous verified
+  update for the affected platform, channel and runtime. For installed native
+  builds, prepare a corrected build. Halting rollout cannot downgrade devices.
+- **Database** — preserve v2, v3 and publish receipts while any installed
+  client depends on them. Use a reviewed forward migration for corrections.
+  Never delete a photo after an uncertain publish without checking references.
+  Recheck the affected API and the prior client before resuming.
+
 ## Release checklist
 
 1. Develop on a working branch with `npm run start:dev`.
 2. Confirm the required variables above exist in the target EAS environment.
-3. Run `npm run verify` and test against development Supabase.
+3. Run `npm run verify` and test against development Supabase. For the review
+   and admin changes, follow the [refactor rollout](#review-and-admin-refactor-rollout)
+   before any auto-deploying push or client distribution.
 4. Create and test a preview build directly from the working branch when needed.
 5. Merge the tested branch into `main` (no CI runs; step 3 is the check).
 6. Stage the reviewed Supabase production allowlist in an isolated workdir;
