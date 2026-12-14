@@ -1,5 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
-import { createTransientRetryFetch } from "@/utils/transientRetryFetch";
+import {
+  createTransientRetryFetch,
+  postgrestOptions,
+} from "@/utils/transientRetryFetch";
 
 const url = "https://example.supabase.co";
 const setup = (statuses: number[], body = "null") => {
@@ -9,6 +12,7 @@ const setup = (statuses: number[], body = "null") => {
   });
   const client = createClient(url, "test-key", {
     auth: { persistSession: false, autoRefreshToken: false },
+    db: postgrestOptions,
     global: {
       fetch: createTransientRetryFetch({ supabaseUrl: url, fetchImpl }),
     },
@@ -48,6 +52,7 @@ it.each(["following_id", "follower_id"])(
       );
     const client = createClient(url, "test-key", {
       auth: { persistSession: false, autoRefreshToken: false },
+      db: postgrestOptions,
       global: {
         fetch: createTransientRetryFetch({ supabaseUrl: url, fetchImpl }),
       },
@@ -142,6 +147,11 @@ it("stops retries when the caller cancels during backoff", async () => {
 
 it.each([
   ["https://other.test/rest/v1/types", "GET"],
+  [`${url}/rest/v1/rpc/publish_review_v3`, "POST"],
+  [`${url}/rest/v1/rpc/update_review_v3`, "POST"],
+  [`${url}/storage/v1/object/review_images/a`, "POST"],
+  [`${url}/storage/v1/object/upload/sign/review_images/a`, "POST"],
+  [`${url}/rest/v1/profiles`, "PATCH"],
   [`${url}/auth/v1/token`, "POST"],
   [`${url}/rest/v1/types`, "POST"],
   [`${url}/functions/v1/app-events`, "POST"],
@@ -176,3 +186,58 @@ it("backs off before retrying a bad gateway response", async () => {
   expect((await pending).error).toBeNull();
   expect(fetchImpl).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  "get_activity_unseen_count",
+  "get_discover_profiles_page_v1",
+  "get_feed_page_v1",
+  "get_location_favorite",
+  "get_app_release_policy_v1",
+])("recovers read RPC %s", async (name) => {
+  const { client, fetchImpl } = setup([504, 200], "[]");
+  const result = client.rpc(name, {}).then((r) => r);
+  await jest.runAllTimersAsync();
+  expect((await result).error).toBeNull();
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+});
+
+it.each(["spirits", "profiles"])(
+  "recovers %s reads after an empty 504",
+  async (table) => {
+    const { client, fetchImpl } = setup([504, 200], "[]");
+    const result = client
+      .from(table)
+      .select()
+      .then((r) => r);
+    await jest.runAllTimersAsync();
+    expect((await result).error).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  }
+);
+
+it("recovers batch signing without replaying uploads", async () => {
+  const { client, fetchImpl } = setup(
+    [504, 200],
+    '[{"path":"example.jpg","signedURL":"/test"}]'
+  );
+  const result = client.storage
+    .from("review_images")
+    .createSignedUrls(["example.jpg"], 7200);
+  await jest.runAllTimersAsync();
+  expect((await result).data?.[0].signedUrl).toContain("/test");
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+});
+
+it.each([503, 520])(
+  "bounds SDK and app retries together for %s",
+  async (code) => {
+    const { client, fetchImpl } = setup(Array(15).fill(code));
+    const result = client
+      .from("types")
+      .select()
+      .then((r) => r);
+    await jest.runAllTimersAsync();
+    expect((await result).status).toBe(code);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  }
+);

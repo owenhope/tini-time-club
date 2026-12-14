@@ -1,7 +1,9 @@
+import { isNetworkError } from "@/utils/log";
+
 type Fetch = typeof fetch;
 
 const RETRY_DELAYS_MS = [300, 900];
-const GATEWAY_ERRORS = new Set([502, 503, 504]);
+const GATEWAY_ERRORS = new Set([502, 503, 504, 520]);
 
 const waitForRetry = (delay: number, signal?: AbortSignal | null) =>
   new Promise<void>((resolve) => {
@@ -15,10 +17,57 @@ const waitForRetry = (delay: number, signal?: AbortSignal | null) =>
     if (signal?.aborted) finish();
   });
 
-/** Retry only operations whose repeated execution cannot create duplicates.
- * Keep this below Supabase's response decoding: an empty 504 otherwise loses
- * its HTTP status and becomes an unhelpful { message: "" } error.
- */
+// PostgREST otherwise retries the entire wrapper on 503/520 and network
+// errors, multiplying our three attempts into as many as twelve.
+export const postgrestOptions = { retry: false } as const;
+
+const readRpcs = new Set([
+  "get_activity_page",
+  "get_activity_unseen_count",
+  "get_app_release_policy_v1",
+  "get_comment_page_v1",
+  "get_discover_profiles_page_v1",
+  "get_enabled_regions",
+  "get_feed_page_v1",
+  "get_feed_venue_cards_v1",
+  "get_location_favorite",
+  "get_member_passport_v1",
+  "get_mention_spans_v1",
+  "get_my_passport_v1",
+  "get_profile_favorites",
+  "get_profile_regular_places",
+  "get_regulars_for_locations",
+  "search_mention_candidates_v1",
+]);
+
+function operationFor(method: string, path: string) {
+  if (
+    (method === "GET" || method === "HEAD") &&
+    /^\/rest\/v1\/[^/]+$/.test(path)
+  )
+    return "read";
+  if (method !== "POST") return null;
+  // Signing downloads only. Uploads, review writes and unknown RPCs stay single-shot.
+  if (/^\/storage\/v1\/object\/sign\/review_images(?:\/|$)/.test(path))
+    return "read";
+  const rpc = /^\/rest\/v1\/rpc\/([^/]+)$/.exec(path)?.[1];
+  if (!rpc) return null;
+  if (readRpcs.has(rpc)) return "read";
+  // Preserve the existing gateway-only policy for these two idempotent writes.
+  if (rpc === "register_push_token" || rpc === "mark_activity_seen_through")
+    return "idempotent";
+  return null;
+}
+
+function retryDelay(response: Response | undefined, fallback: number) {
+  const value = response?.headers?.get("Retry-After");
+  if (!value) return fallback;
+  const delay = /^\d+$/.test(value)
+    ? Number(value) * 1000
+    : Date.parse(value) - Date.now();
+  return Number.isFinite(delay) ? Math.max(fallback, delay) : fallback;
+}
+
 export const createTransientRetryFetch = ({
   supabaseUrl,
   fetchImpl,
@@ -34,31 +83,44 @@ export const createTransientRetryFetch = ({
     const reusable = typeof input === "string" || input instanceof URL;
     const url = new URL(reusable ? String(input) : input.url);
     const method = (init?.method ?? "GET").toUpperCase();
-    const safeOperation =
-      (method === "GET" && url.pathname === "/rest/v1/types") ||
-      (method === "HEAD" && url.pathname === "/rest/v1/followers") ||
-      (method === "POST" &&
-        [
-          "/rest/v1/rpc/get_profile_favorites",
-          "/rest/v1/rpc/register_push_token",
-          "/rest/v1/rpc/mark_activity_seen_through",
-        ].includes(url.pathname));
-    const canRetry =
-      reusable &&
-      (init?.body == null || typeof init.body === "string") &&
-      url.origin === origin &&
-      safeOperation;
-    let response = await doFetch(input, init);
-    if (!canRetry) return response;
+    const operation = operationFor(method, url.pathname);
+    if (
+      !operation ||
+      !reusable ||
+      url.origin !== origin ||
+      (init?.body != null && typeof init.body !== "string")
+    )
+      return doFetch(input, init);
 
-    for (const delay of RETRY_DELAYS_MS) {
-      if (!GATEWAY_ERRORS.has(response.status) || init?.signal?.aborted) break;
-      await waitForRetry(delay, init?.signal);
-      if (init?.signal?.aborted) break;
-      response = await doFetch(input, init);
+    for (let attempt = 0; ; attempt++) {
+      const delay = RETRY_DELAYS_MS[attempt];
+      let response: Response | undefined;
+      try {
+        response = await doFetch(input, init);
+        if (
+          !GATEWAY_ERRORS.has(response.status) ||
+          delay === undefined ||
+          init?.signal?.aborted ||
+          (operation === "idempotent" && response.status === 520)
+        )
+          return response;
+      } catch (error) {
+        if (
+          operation !== "read" ||
+          delay === undefined ||
+          init?.signal?.aborted ||
+          (error instanceof Error && error.name === "AbortError") ||
+          !isNetworkError(error)
+        )
+          throw error;
+      }
+      const backoff = retryDelay(response, delay);
+      if (response && backoff > 5000) return response;
+      await waitForRetry(backoff, init?.signal);
+      if (init?.signal?.aborted)
+        throw Object.assign(new Error("Request was aborted"), {
+          name: "AbortError",
+        });
     }
-    // Persistent failures retain the original status/body for existing UI and
-    // Sentry handlers; recovery never hides a sustained outage.
-    return response;
   };
 };

@@ -6,7 +6,10 @@ import { AppState } from "react-native";
 import { LargeSecureStore } from "./sessionStorage";
 import { log } from "./log";
 import { createSessionRetryFetch } from "./sessionRetryFetch";
-import { createTransientRetryFetch } from "./transientRetryFetch";
+import {
+  createTransientRetryFetch,
+  postgrestOptions,
+} from "./transientRetryFetch";
 
 const expoExtra = Constants.expoConfig?.extra as
   Record<string, unknown> | undefined;
@@ -57,6 +60,7 @@ const recoverAccessToken = async (): Promise<string | null> => {
 };
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  db: postgrestOptions,
   global: {
     fetch: createSessionRetryFetch({
       anonKey: supabaseAnonKey,
