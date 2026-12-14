@@ -1,7 +1,11 @@
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
 import * as Sentry from "@sentry/react-native";
-import { isNetworkError, registerErrorReporter } from "@/utils/log";
+import {
+  isNetworkError,
+  registerErrorReporter,
+  registerRetryReporter,
+} from "@/utils/log";
 
 const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 const enableOutsideProduction =
@@ -35,6 +39,17 @@ const safeErrorDetails = (value: unknown) => {
     })
   );
 };
+
+registerRetryReporter((result) => {
+  const attributes = { ...result, reason: String(result.reason) };
+  Sentry.addBreadcrumb({
+    category: "network.retry",
+    level: result.outcome === "recovered" ? "info" : "warning",
+    message: `Supabase ${result.operation} ${result.outcome}`,
+    data: attributes,
+  });
+  Sentry.metrics.count("supabase.request.retry", 1, { attributes });
+});
 
 registerErrorReporter((...args: unknown[]) => {
   const context = args

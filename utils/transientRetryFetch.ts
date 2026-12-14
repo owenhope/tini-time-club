@@ -1,4 +1,8 @@
-import { isNetworkError } from "@/utils/log";
+import {
+  isNetworkError,
+  reportRetryOutcome,
+  type RetryOutcome,
+} from "@/utils/log";
 
 type Fetch = typeof fetch;
 
@@ -58,6 +62,29 @@ function operationFor(method: string, path: string) {
   return null;
 }
 
+function metricOperation(path: string): RetryOutcome["operation"] {
+  switch (path) {
+    case "/rest/v1/spirits":
+      return "spirits";
+    case "/rest/v1/types":
+      return "types";
+    case "/rest/v1/profiles":
+      return "profiles";
+    case "/rest/v1/rpc/get_activity_unseen_count":
+      return "activity";
+    case "/rest/v1/rpc/get_discover_profiles_page_v1":
+      return "discovery";
+    case "/rest/v1/rpc/get_feed_page_v1":
+      return "feed";
+    default:
+      return path.startsWith("/storage/")
+        ? "review_signing"
+        : path.startsWith("/rest/v1/rpc/")
+          ? "rpc"
+          : "table";
+  }
+}
+
 function retryDelay(response: Response | undefined, fallback: number) {
   const value = response?.headers?.get("Retry-After");
   if (!value) return fallback;
@@ -91,14 +118,30 @@ export const createTransientRetryFetch = ({
     )
       return doFetch(input, init);
 
+    let attempts = 0;
+    let reason: RetryOutcome["reason"] | undefined;
+    const report = (outcome: RetryOutcome["outcome"]) => {
+      if (reason === undefined || init?.signal?.aborted) return;
+      reportRetryOutcome({
+        operation:
+          operation === "idempotent"
+            ? "idempotent"
+            : metricOperation(url.pathname),
+        attempts,
+        reason,
+        outcome,
+      });
+    };
     const run = async (signal?: AbortSignal | null) => {
       for (let attempt = 0; ; attempt++) {
+        attempts = attempt + 1;
         const delay = RETRY_DELAYS_MS[attempt];
         let response: Response | undefined;
         try {
           response = await doFetch(input, { ...init, signal });
+          if (!GATEWAY_ERRORS.has(response.status)) return response;
+          reason = response.status;
           if (
-            !GATEWAY_ERRORS.has(response.status) ||
             delay === undefined ||
             signal?.aborted ||
             (operation === "idempotent" && response.status === 520)
@@ -113,6 +156,7 @@ export const createTransientRetryFetch = ({
             !isNetworkError(error)
           )
             throw error;
+          reason = "network";
         }
         const backoff = retryDelay(response, delay);
         if (response && backoff > 5000) return response;
@@ -123,8 +167,22 @@ export const createTransientRetryFetch = ({
           });
       }
     };
-    if (operation === "idempotent") return run(init?.signal);
-    return withReadDeadline(init?.signal, run);
+    try {
+      const response =
+        operation === "idempotent"
+          ? await run(init?.signal)
+          : await withReadDeadline(init?.signal, run);
+      report(response.ok ? "recovered" : "failed");
+      return response;
+    } catch (error) {
+      if (error instanceof Error && error.name === "TimeoutError") {
+        reason = "deadline";
+        report("timeout");
+      } else if (!(error instanceof Error && error.name === "AbortError")) {
+        report("failed");
+      }
+      throw error;
+    }
   };
 };
 

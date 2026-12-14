@@ -71,3 +71,35 @@ export const isNetworkError = (value: unknown): boolean => {
   }
   return typeof value === "string" && NETWORK_FAILURE_PATTERN.test(value);
 };
+
+// Fixed categories only. Never pass request URLs, profile IDs, headers or payloads.
+export interface RetryOutcome {
+  operation:
+    | "table"
+    | "spirits"
+    | "types"
+    | "profiles"
+    | "review_signing"
+    | "rpc"
+    | "activity"
+    | "discovery"
+    | "feed"
+    | "idempotent";
+  outcome: "recovered" | "failed" | "timeout";
+  attempts: number;
+  reason: number | "network" | "deadline";
+}
+
+let retryReporter: ((result: RetryOutcome) => void) | undefined;
+export function registerRetryReporter(
+  reporter: (result: RetryOutcome) => void
+) {
+  retryReporter = reporter;
+}
+export function reportRetryOutcome(result: RetryOutcome) {
+  try {
+    retryReporter?.(result);
+  } catch {
+    // Instrumentation must never turn a successful read into a failure.
+  }
+}
