@@ -1,3 +1,5 @@
+import { useMartiniOptions } from "@/hooks/useMartiniOptions";
+import { AppText } from "@/components/shared";
 import PickerRow from "@/components/shared/PickerRow";
 import { cityLabel } from "@/utils/homeCity";
 import React, { useCallback, useState, useEffect, useRef } from "react";
@@ -81,8 +83,9 @@ const EditProfile = () => {
     []
   );
   const [selectedTypes, setSelectedTypes] = useState<(number | string)[]>([]);
-  const [spirits, setSpirits] = useState<any[]>([]);
-  const [types, setTypes] = useState<any[]>([]);
+  const { types, spirits, optionsError, retryLoadOptions } =
+    useMartiniOptions();
+
   const [favoriteLocation, setFavoriteLocation] =
     useState<FavoriteLocationValue | null>(null);
   const [loading, setLoading] = useState(true);
@@ -94,15 +97,6 @@ const EditProfile = () => {
     if (profile && initializedProfile.current === profile.id) return;
     try {
       setLoading(true);
-
-      // Load spirits and types
-      const [spiritsData, typesData] = await Promise.all([
-        databaseService.getSpirits(),
-        databaseService.getTypes(),
-      ]);
-
-      setSpirits(spiritsData);
-      setTypes(typesData);
 
       // Load current profile data
       if (profile) {
@@ -387,6 +381,16 @@ const EditProfile = () => {
             />
           </View>
 
+          {optionsError && (
+            <AppText
+              variant="bodyStrong"
+              tone="danger"
+              accessibilityRole="button"
+              onPress={retryLoadOptions}
+            >
+              {optionsError} Tap to retry.
+            </AppText>
+          )}
           <MultiSelectInput
             label="Favorite Spirit"
             options={spirits}

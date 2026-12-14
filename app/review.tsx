@@ -1,3 +1,4 @@
+import { useMartiniOptions } from "@/hooks/useMartiniOptions";
 import React, {
   useCallback,
   useEffect,
@@ -92,8 +93,6 @@ interface ReviewFormValues {
   presentation: number;
   comment: string;
 }
-
-type Option = { id: number; name: string };
 
 const STEP_FADE_OUT_MS = 150;
 const STEP_FADE_IN_MS = 220;
@@ -230,11 +229,11 @@ function ReviewComposer() {
   const [selectedLocation, setSelectedLocation] =
     useState<ReviewComposerLocation | null>(null);
 
-  const [types, setTypes] = useState<Option[]>([]);
-  const [spirits, setSpirits] = useState<Option[]>([]);
+  const { types, spirits, optionsError, retryLoadOptions } =
+    useMartiniOptions();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionMessage, setSubmissionMessage] = useState("");
-  const [optionsError, setOptionsError] = useState<string | null>(null);
+
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [photoChanged, setPhotoChanged] = useState(false);
   const [originalImagePath, setOriginalImagePath] = useState<string | null>(
@@ -302,37 +301,6 @@ function ReviewComposer() {
   const isPhotoPreviewing = flow.screen === "photoPreview";
   const isChangingPhoto = flow.screen === "changePhoto";
   const isTransitioning = flow.isTransitioning;
-
-  const getTypes = useCallback(async () => {
-    try {
-      const data = await databaseService.getTypes({ forceRefresh: true });
-      setTypes(data);
-      setOptionsError(null);
-    } catch (error) {
-      reportError("Error getting types:", error);
-      setTypes([]);
-      setOptionsError("We couldn't load Martini types.");
-    }
-  }, []);
-
-  const getSpirits = useCallback(async () => {
-    try {
-      const data = await databaseService.getSpirits({ forceRefresh: true });
-      setSpirits(data);
-      setOptionsError(null);
-    } catch (error) {
-      reportError("Error getting spirits:", error);
-      setSpirits([]);
-      setOptionsError("We couldn't load spirits.");
-    }
-  }, []);
-
-  useEffect(() => {
-    // These route-entry loads populate options owned by the external database.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    getTypes();
-    getSpirits();
-  }, [getTypes, getSpirits]);
 
   useEffect(() => {
     if (!editReviewId || !profile?.id) return;
@@ -604,11 +572,6 @@ function ReviewComposer() {
       default:
         return null;
     }
-  };
-
-  const retryLoadOptions = async () => {
-    setOptionsError(null);
-    await Promise.all([getTypes(), getSpirits()]);
   };
 
   // The feed reloads newest-first on this token, so the new post lands on top.

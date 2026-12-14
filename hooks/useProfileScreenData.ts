@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/utils/supabase";
-import databaseService from "@/services/databaseService";
+import { useMartiniOptions } from "@/hooks/useMartiniOptions";
+
 import {
   getProfileRegularPlaces,
   type ProfileRegularPlace,
 } from "@/services/regularsService";
 import type { FavoriteLocationValue } from "@/services/favoriteLocationSelection";
-import type { NamedOption, Review } from "@/types/types";
+import type { Review } from "@/types/types";
 import { reportError } from "@/utils/log";
 import { getReviewPage, type ReviewCursor } from "@/services/reviewFeedService";
 
@@ -65,8 +66,7 @@ export function useProfileScreenData({
   const [loadingRegulars, setLoadingRegulars] = useState(true);
   const [favoriteLocation, setFavoriteLocation] =
     useState<FavoriteLocationValue | null>(null);
-  const [spirits, setSpirits] = useState<NamedOption[]>([]);
-  const [types, setTypes] = useState<NamedOption[]>([]);
+  const { spirits, types } = useMartiniOptions();
   const [followersCount, setFollowersCount] = useState<number>(0);
   const [followingCount, setFollowingCount] = useState<number>(0);
   const regularsRequestRef = useRef(0);
@@ -322,29 +322,6 @@ export function useProfileScreenData({
     // profileDataKey: the reset effect above clears the favorite whenever the
     // key changes, so reload it then too.
   }, [favoriteLocationId, profileDataKey, viewerId]);
-
-  useEffect(() => {
-    let active = true;
-    const loadSpiritsAndTypes = async () => {
-      try {
-        // Both are cached in databaseService, so this is cheap after first run.
-        const [spiritsData, typesData] = await Promise.all([
-          databaseService.getSpirits(),
-          databaseService.getTypes(),
-        ]);
-        if (!active) return;
-        setSpirits(spiritsData);
-        setTypes(typesData);
-      } catch (error) {
-        reportError("Error loading spirits and types:", error);
-      }
-    };
-
-    void loadSpiritsAndTypes();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   return {
     userReviews,
