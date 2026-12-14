@@ -37,18 +37,22 @@ const decodePage = <T>(value: unknown): DiscoveryPage<T> => {
 
 export async function getDiscoverProfilesPage({
   query,
+  signal,
   cursor = null,
   limit = 25,
 }: {
   query?: string;
+  signal?: AbortSignal;
   cursor?: DiscoveryCursor | null;
   limit?: number;
 } = {}): Promise<DiscoveryPage<DiscoveredProfile>> {
-  const { data, error } = await supabase.rpc("get_discover_profiles_page_v1", {
+  const request = supabase.rpc("get_discover_profiles_page_v1", {
     p_cursor: cursor,
     p_limit: limit,
     p_search: query?.trim() || null,
   });
+  if (signal) request.abortSignal(signal);
+  const { data, error } = await request;
   if (error) throw error;
   const page = decodePage<unknown>(data);
   return {

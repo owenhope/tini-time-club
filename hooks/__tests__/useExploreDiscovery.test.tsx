@@ -121,8 +121,11 @@ describe("useExploreDiscovery loading state", () => {
     expect(getDiscoverProfilesPage).toHaveBeenCalledTimes(2);
 
     // ...when the member searches, replacing the list.
+    const staleSignal = jest.mocked(getDiscoverProfilesPage).mock.calls[1][0]
+      ?.signal;
     query = "olive";
     act(() => tree!.update(<Harness />));
+    expect(staleSignal?.aborted).toBe(true);
     await act(async () => {
       jest.advanceTimersByTime(300);
       await Promise.resolve();

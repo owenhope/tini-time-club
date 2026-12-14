@@ -147,6 +147,8 @@ it("stops retries when the caller cancels during backoff", async () => {
 
 it.each([
   ["https://other.test/rest/v1/types", "GET"],
+  [`${url}/rest/v1/rpc/get_member_passport_v1`, "POST"],
+  [`${url}/rest/v1/rpc/get_my_passport_v1`, "POST"],
   [`${url}/rest/v1/rpc/publish_review_v3`, "POST"],
   [`${url}/rest/v1/rpc/update_review_v3`, "POST"],
   [`${url}/storage/v1/object/review_images/a`, "POST"],
@@ -241,3 +243,49 @@ it.each([503, 520])(
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   }
 );
+
+it("aborts a stalled read within one total budget including backoff", async () => {
+  let signal: AbortSignal | null | undefined;
+  let first = true;
+  const fetchImpl = jest.fn(
+    async (_input: RequestInfo | URL, init?: RequestInit) => {
+      signal = init?.signal;
+      if (first) {
+        first = false;
+        return new Response("", { status: 504 });
+      }
+      return new Promise<Response>(() => {});
+    }
+  );
+  const read = createTransientRetryFetch({ supabaseUrl: url, fetchImpl });
+  const pending = read(url + "/rest/v1/types").catch((e) => e);
+  await jest.advanceTimersByTimeAsync(18000);
+  expect(signal?.aborted).toBe(true);
+  expect(await pending).toMatchObject({ name: "TimeoutError" });
+  expect(fetchImpl).toHaveBeenCalledTimes(2);
+  expect(jest.getTimerCount()).toBe(0);
+});
+it("cancels an active request even when the transport ignores the signal", async () => {
+  const controller = new AbortController();
+  const fetchImpl = jest.fn(() => new Promise<Response>(() => {}));
+  const read = createTransientRetryFetch({ supabaseUrl: url, fetchImpl });
+  const pending = read(url + "/rest/v1/spirits", { signal: controller.signal });
+  controller.abort();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  await expect(
+    read(url + "/rest/v1/spirits", { signal: controller.signal })
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+  expect(jest.getTimerCount()).toBe(0);
+});
+it("respects a long Retry-After without a premature replay", async () => {
+  const fetchImpl = jest.fn(
+    async () =>
+      new Response("", { status: 503, headers: { "Retry-After": "60" } })
+  );
+  const read = createTransientRetryFetch({ supabaseUrl: url, fetchImpl });
+  const pending = read(url + "/rest/v1/types");
+  await jest.runAllTimersAsync();
+  expect((await pending).status).toBe(503);
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+});

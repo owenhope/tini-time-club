@@ -32,8 +32,9 @@ export function useUsernameCheck(
     if (unchanged || formatError || !profileId) return;
 
     let active = true;
+    const controller = new AbortController();
     const timeout = setTimeout(() => {
-      isUsernameAvailable(name, profileId)
+      isUsernameAvailable(name, profileId, controller.signal)
         .then((available) => {
           if (active)
             setLookup({ name, status: available ? "available" : "taken" });
@@ -47,6 +48,7 @@ export function useUsernameCheck(
 
     return () => {
       active = false;
+      controller.abort();
       clearTimeout(timeout);
     };
   }, [delayMs, formatError, name, profileId, unchanged]);

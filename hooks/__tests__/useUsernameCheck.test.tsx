@@ -68,7 +68,11 @@ describe("useUsernameCheck", () => {
       jest.advanceTimersByTime(450);
     });
     expect(available).toHaveBeenCalledTimes(1);
-    expect(available).toHaveBeenCalledWith("new_name", "member-1");
+    expect(available).toHaveBeenCalledWith(
+      "new_name",
+      "member-1",
+      expect.objectContaining({ aborted: false })
+    );
     expect(latest).toEqual({ status: "available" });
   });
 
@@ -82,7 +86,11 @@ describe("useUsernameCheck", () => {
       jest.advanceTimersByTime(450);
     });
     expect(available).toHaveBeenCalledTimes(1);
-    expect(available).toHaveBeenCalledWith("taken_name", "member-1");
+    expect(available).toHaveBeenCalledWith(
+      "taken_name",
+      "member-1",
+      expect.objectContaining({ aborted: false })
+    );
     expect(latest).toEqual({ status: "taken" });
   });
 
@@ -92,7 +100,9 @@ describe("useUsernameCheck", () => {
     await act(async () => {
       jest.advanceTimersByTime(450);
     });
+    const signal = available.mock.calls[0][2];
     render("second_try");
+    expect(signal?.aborted).toBe(true);
     expect(latest).toEqual({ status: "checking" });
   });
 });

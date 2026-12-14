@@ -47,7 +47,7 @@ export const createSessionRetryFetch = ({
   return async (input, init) => {
     const doFetch = fetchImpl ?? fetch;
     const response = await doFetch(input, init);
-    if (response.status !== 401) return response;
+    if (response.status !== 401 || init?.signal?.aborted) return response;
     // Auth endpoints are how a session is recovered; never recurse into them.
     if (requestUrl(input).includes("/auth/v1/")) return response;
 
@@ -60,7 +60,8 @@ export const createSessionRetryFetch = ({
     if (headers.get("Authorization") !== `Bearer ${anonKey}`) return response;
 
     const accessToken = await recover();
-    if (!accessToken || accessToken === anonKey) return response;
+    if (init?.signal?.aborted || !accessToken || accessToken === anonKey)
+      return response;
 
     headers.set("Authorization", `Bearer ${accessToken}`);
     return doFetch(input, { ...init, headers });

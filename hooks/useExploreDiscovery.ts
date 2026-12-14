@@ -30,6 +30,7 @@ export function useExploreDiscovery({
   const [profileCursor, setProfileCursor] = useState<DiscoveryCursor | null>(
     null
   );
+  const inFlight = useRef<AbortController | null>(null);
   const profileRequestId = useRef(0);
 
   useEffect(() => {
@@ -42,6 +43,9 @@ export function useExploreDiscovery({
 
   const fetchProfiles = useCallback(
     async (searchQuery: string, cursor: DiscoveryCursor | null = null) => {
+      inFlight.current?.abort();
+      const controller = new AbortController();
+      inFlight.current = controller;
       const append = cursor !== null;
       const requestId = ++profileRequestId.current;
       if (!append) setLoadingProfiles(true);
@@ -49,6 +53,7 @@ export function useExploreDiscovery({
       try {
         const page = await getDiscoverProfilesPage({
           query: searchQuery,
+          signal: controller.signal,
           cursor,
           limit: DISCOVERY_PAGE_SIZE,
         });
@@ -61,12 +66,13 @@ export function useExploreDiscovery({
         setProfileCursor(page.nextCursor);
         setHasMoreProfiles(page.hasMore);
       } catch (error) {
-        reportError("Error fetching profiles:", error);
         if (requestId !== profileRequestId.current) return;
+        reportError("Error fetching profiles:", error);
         if (!append) setProfiles([]);
         setHasMoreProfiles(false);
       } finally {
         if (requestId === profileRequestId.current) {
+          inFlight.current = null;
           if (!append) setLoadingProfiles(false);
           else setLoadingMoreProfiles(false);
         }
@@ -90,7 +96,12 @@ export function useExploreDiscovery({
     // Debounce: without this every keystroke fires its own discovery request.
     const handle = setTimeout(() => void fetchProfiles(query), query ? 300 : 0);
 
-    return () => clearTimeout(handle);
+    return () => {
+      clearTimeout(handle);
+      profileRequestId.current += 1;
+      inFlight.current?.abort();
+      inFlight.current = null;
+    };
   }, [enabled, fetchProfiles, query]);
 
   const handleEndReached = useCallback(() => {

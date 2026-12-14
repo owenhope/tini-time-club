@@ -21,6 +21,7 @@ const waitForRetry = (delay: number, signal?: AbortSignal | null) =>
 // errors, multiplying our three attempts into as many as twelve.
 export const postgrestOptions = { retry: false } as const;
 
+// Passport getters reconcile awards and must never be replayed.
 const readRpcs = new Set([
   "get_activity_page",
   "get_activity_unseen_count",
@@ -31,9 +32,7 @@ const readRpcs = new Set([
   "get_feed_page_v1",
   "get_feed_venue_cards_v1",
   "get_location_favorite",
-  "get_member_passport_v1",
   "get_mention_spans_v1",
-  "get_my_passport_v1",
   "get_profile_favorites",
   "get_profile_regular_places",
   "get_regulars_for_locations",
@@ -92,35 +91,74 @@ export const createTransientRetryFetch = ({
     )
       return doFetch(input, init);
 
-    for (let attempt = 0; ; attempt++) {
-      const delay = RETRY_DELAYS_MS[attempt];
-      let response: Response | undefined;
-      try {
-        response = await doFetch(input, init);
-        if (
-          !GATEWAY_ERRORS.has(response.status) ||
-          delay === undefined ||
-          init?.signal?.aborted ||
-          (operation === "idempotent" && response.status === 520)
-        )
-          return response;
-      } catch (error) {
-        if (
-          operation !== "read" ||
-          delay === undefined ||
-          init?.signal?.aborted ||
-          (error instanceof Error && error.name === "AbortError") ||
-          !isNetworkError(error)
-        )
-          throw error;
+    const run = async (signal?: AbortSignal | null) => {
+      for (let attempt = 0; ; attempt++) {
+        const delay = RETRY_DELAYS_MS[attempt];
+        let response: Response | undefined;
+        try {
+          response = await doFetch(input, { ...init, signal });
+          if (
+            !GATEWAY_ERRORS.has(response.status) ||
+            delay === undefined ||
+            signal?.aborted ||
+            (operation === "idempotent" && response.status === 520)
+          )
+            return response;
+        } catch (error) {
+          if (
+            operation !== "read" ||
+            delay === undefined ||
+            signal?.aborted ||
+            (error instanceof Error && error.name === "AbortError") ||
+            !isNetworkError(error)
+          )
+            throw error;
+        }
+        const backoff = retryDelay(response, delay);
+        if (response && backoff > 5000) return response;
+        await waitForRetry(backoff, signal);
+        if (signal?.aborted)
+          throw Object.assign(new Error("Request was aborted"), {
+            name: "AbortError",
+          });
       }
-      const backoff = retryDelay(response, delay);
-      if (response && backoff > 5000) return response;
-      await waitForRetry(backoff, init?.signal);
-      if (init?.signal?.aborted)
-        throw Object.assign(new Error("Request was aborted"), {
-          name: "AbortError",
-        });
-    }
+    };
+    if (operation === "idempotent") return run(init?.signal);
+    return withReadDeadline(init?.signal, run);
   };
 };
+
+// Shorter than databaseService's 20s outer guard. One budget covers every
+// attempt plus backoff. Also settle on transports that ignore AbortSignal.
+async function withReadDeadline(
+  parent: AbortSignal | null | undefined,
+  run: (signal: AbortSignal) => Promise<Response>
+) {
+  const controller = new AbortController();
+  const cancelled = () =>
+    Object.assign(new Error("Request was aborted"), { name: "AbortError" });
+  if (parent?.aborted) throw cancelled();
+  let cancel!: () => void;
+  let timer!: ReturnType<typeof setTimeout>;
+  const stop = new Promise<never>((_, reject) => {
+    cancel = () => {
+      reject(cancelled());
+      controller.abort();
+    };
+    parent?.addEventListener("abort", cancel, { once: true });
+    timer = setTimeout(() => {
+      reject(
+        Object.assign(new Error("The request timed out. Please try again."), {
+          name: "TimeoutError",
+        })
+      );
+      controller.abort();
+    }, 18000);
+  });
+  try {
+    return await Promise.race([run(controller.signal), stop]);
+  } finally {
+    clearTimeout(timer);
+    parent?.removeEventListener("abort", cancel);
+  }
+}

@@ -178,9 +178,9 @@ export default function Onboarding() {
   }, [isDevelopmentPreview, loading, profile, step, initializedProfileId]);
 
   const checkUsernameAvailability = useCallback(
-    async (candidate: string) => {
+    async (candidate: string, signal?: AbortSignal) => {
       if (!profile) return false;
-      return isUsernameAvailable(candidate, profile.id);
+      return isUsernameAvailable(candidate, profile.id, signal);
     },
     [profile]
   );
@@ -190,9 +190,10 @@ export default function Onboarding() {
     if (isDevelopmentPreview || !profile || getUsernameError(candidate)) return;
 
     let active = true;
+    const controller = new AbortController();
     const timeout = setTimeout(() => {
       setUsernameStatus("checking");
-      void checkUsernameAvailability(candidate)
+      void checkUsernameAvailability(candidate, controller.signal)
         .then((available) => {
           if (!active) return;
           if (available) {
@@ -213,6 +214,7 @@ export default function Onboarding() {
 
     return () => {
       active = false;
+      controller.abort();
       clearTimeout(timeout);
     };
   }, [checkUsernameAvailability, isDevelopmentPreview, profile, username]);
