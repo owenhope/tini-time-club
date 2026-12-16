@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import { sharePhotoResponse } from "@/lib/sharePhoto";
 import { fetchPublicReviewPhoto } from "@/lib/publicReview";
 
 export async function GET(
@@ -7,17 +7,5 @@ export async function GET(
 ) {
   const { review } = await params;
   const photo = await fetchPublicReviewPhoto(review);
-  const jpeg = await sharp(await photo.arrayBuffer())
-    .autoOrient()
-    .resize(800, 800, { fit: "inside", withoutEnlargement: true })
-    .jpeg({ quality: 80 })
-    .toBuffer();
-
-  return new Response(new Uint8Array(jpeg), {
-    headers: {
-      "Content-Type": "image/jpeg",
-      "Content-Length": String(jpeg.length),
-      "Cache-Control": "private, no-store",
-    },
-  });
+  return sharePhotoResponse(photo);
 }

@@ -1,3 +1,4 @@
+import { useProfileShareAction } from "@/hooks/useProfileShareAction";
 import ProfileEmptyState from "@/components/profile/profile-empty-state";
 import "react-native-get-random-values";
 import React, { useState, useRef } from "react";
@@ -57,6 +58,7 @@ const MemberProfile = () => {
   const styles = useStyles();
   const { colors } = useTheme();
   const { profile, updateProfile, refreshProfile } = useProfile();
+  const shareActions = useProfileShareAction(profile);
   const router = useRouter();
   const params = useLocalSearchParams<{
     screenshotSeed?: string;
@@ -322,6 +324,8 @@ const MemberProfile = () => {
     accessibilityLabel: "Profile settings",
   };
 
+  const headerActions = [...shareActions, settingsAction];
+
   // The header is the list header rather than a sibling, so the whole profile
   // scrolls away and the grid gets the full screen.
   const header = (
@@ -335,7 +339,7 @@ const MemberProfile = () => {
         onAvatarPress={pickImage}
         avatarLoading={avatarLoading}
         avatarError={avatarError}
-        titleAction={settingsAction}
+        actions={headerActions}
         rankAction={
           <PassportEntry
             previewPoints={
@@ -463,7 +467,7 @@ const MemberProfile = () => {
           ) : undefined
         }
         preserveCase
-        trailing={settingsAction}
+        actions={headerActions}
         ground="brand"
         progress={progress}
         collapsed={isCollapsed}

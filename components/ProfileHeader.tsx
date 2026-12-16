@@ -60,8 +60,6 @@ interface ProfileHeaderProps {
    * disabled chrome around a chartreuse button.
    */
   action?: React.ReactNode;
-  /** Variant A's single trailing control — settings, on your own profile. */
-  titleAction?: HeaderAction;
   /** Optional segmented control rendered inside the purple header ground. */
   below?: React.ReactNode;
   /**
@@ -69,7 +67,7 @@ interface ProfileHeaderProps {
    * variant A; someone else's is a pushed detail screen, so it takes C.
    */
   variant?: "large" | "media";
-  /** Variant C: the leading control, and the controls on the right. */
+  /** Media headers have a back control. Both variants support trailing actions. */
   onBack?: () => void;
   actions?: HeaderAction[];
   /**
@@ -116,7 +114,6 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   profileAction,
   homeCityAction,
   action,
-  titleAction,
   below,
   variant = "large",
   onBack,
@@ -197,7 +194,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           preserveCase
           title={profile.username}
           titleAccessory={verifiedAccessory}
-          trailing={titleAction}
+          actions={actions}
           progress={progress}
           collapsed={collapsed}
           statusBar="none"

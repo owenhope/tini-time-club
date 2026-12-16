@@ -1,3 +1,4 @@
+import { useProfileShareAction } from "@/hooks/useProfileShareAction";
 import ProfileEmptyState from "@/components/profile/profile-empty-state";
 import { normalizeProfile } from "@/utils/normalizeProfile";
 import React, { useState, useEffect, useRef } from "react";
@@ -77,6 +78,7 @@ const UserProfile = () => {
 
   // For this screen, we always show the other user's profile.
   const displayProfile = selectedProfile;
+  const shareActions = useProfileShareAction(isBlocked ? null : displayProfile);
 
   const {
     userReviews,
@@ -473,6 +475,7 @@ const UserProfile = () => {
 
   // Header scrolls with the grid rather than sitting fixed above it.
   const menuActions: HeaderAction[] = [
+    ...shareActions,
     {
       icon: "ellipsis-horizontal" as const,
       onPress: showProfileMenu,
@@ -495,7 +498,7 @@ const UserProfile = () => {
     ? menuActions
     : profile
       ? [followHeaderAction, ...menuActions]
-      : [followHeaderAction];
+      : [followHeaderAction, ...shareActions];
 
   const header = (
     <>

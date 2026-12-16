@@ -93,9 +93,8 @@ The long game: TTC membership as identity.
   `ttc.hopemediahouse.com/r/<review-id>` links, public web pages render the
   review, `/admin` is the protected operator URL, and share analytics track
   member/channel usage.
-- ❌ Removed: public profile sharing (`/u/<username>` pages and profile share
-  buttons) shipped 2026-08-01 but was later removed by decision. Review
-  sharing remains the public share surface; do not re-propose profile pages.
+- ✅ 2026-12-16: members can share public profiles at `/u/<username>`.
+  Links preview the profile picture and check visitor visibility on each request.
 - ✅ 2026-08-01: rank-up and Regular celebration moments are analytics-aware:
   celebration views and shares are logged server-side, share sheets include
   public profile links, and admin analytics shows celebration usage by kind.
