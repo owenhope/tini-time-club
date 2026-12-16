@@ -3,7 +3,7 @@ import {
   resolveCityGuide,
 } from "@/lib/publishedMartiniGuides";
 import type { Metadata } from "next";
-import { siteShareImage } from "@/lib/seo";
+import { reviewShareImage } from "@/lib/seo";
 import Link from "next/link";
 import LocationShareCard from "@/components/LocationShareCard";
 import VenueRecipientTracking from "@/components/VenueRecipientTracking";
@@ -41,7 +41,10 @@ export async function generateMetadata({
   const canonicalUrl = venueUrl(location.id);
   const title = venueTitle(venue);
   const description = venueDescription(venue);
-  const image = siteShareImage.url;
+  const image = reviewShareImage(
+    location.reviews.find((review) => review.image_public_url),
+    location.name
+  );
 
   return {
     title,
@@ -57,20 +60,13 @@ export async function generateMetadata({
       url: canonicalUrl,
       siteName: "Tini Time Club",
       type: "website",
-      images: [
-        {
-          url: image,
-          width: 1200,
-          height: 630,
-          alt: siteShareImage.alt,
-        },
-      ],
+      images: [image],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [image],
+      images: [image.url],
     },
     other: {
       "al:ios:url": nativeLocationUrl(location.id),

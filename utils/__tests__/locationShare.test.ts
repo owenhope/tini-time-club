@@ -1,9 +1,10 @@
+import { Platform } from "react-native";
 import analytics from "@/services/analyticsService";
 import {
   copyLocationLink,
   shareLocationViaMessage,
   shareLocationViaInstagram,
-  locationShareText,
+  shareLocationViaWhatsApp,
   publicLocationUrl,
 } from "../locationShare";
 
@@ -24,11 +25,25 @@ jest.mock("@/services/analyticsService", () => ({
 }));
 
 describe("location sharing", () => {
-  it("uses the location name in the share copy", () => {
-    expect(locationShareText({ id: 42, name: "Dovetail" })).toBe(
-      "Check out Dovetail on Tini Time Club."
-    );
-  });
+  it.each([
+    ["ios", "sms:&body=", shareLocationViaMessage],
+    ["android", "sms:?body=", shareLocationViaMessage],
+    ["ios", "whatsapp://send?text=", shareLocationViaWhatsApp],
+    ["android", "whatsapp://send?text=", shareLocationViaWhatsApp],
+  ] as const)(
+    "sends only the venue link on %s via %s",
+    async (os, prefix, share) => {
+      const platform = jest.replaceProperty(Platform, "OS", os);
+      try {
+        await share({ id: 42, name: "Dovetail" });
+        expect(jest.mocked(openShareUrl).mock.calls[0][0]).toBe(
+          prefix + encodeURIComponent("https://tinitimeclub.com/p/42")
+        );
+      } finally {
+        platform.restore();
+      }
+    }
+  );
 
   it("builds the public location preview URL", () => {
     expect(publicLocationUrl("42")).toBe("https://tinitimeclub.com/p/42");
@@ -50,6 +65,7 @@ beforeEach(() => jest.clearAllMocks());
 it("records a copied location link", async () => {
   jest.mocked(copyShareText).mockResolvedValue(true);
   await copyLocationLink({ id: 42, name: "Dovetail" });
+  expect(copyShareText).toHaveBeenCalledWith("https://tinitimeclub.com/p/42");
   expect(recordLocationShare).toHaveBeenCalledWith(42, "copy_link", "copied");
 });
 it("records an unavailable destination without a successful share", async () => {
@@ -68,6 +84,7 @@ it("records the Instagram clipboard handoff", async () => {
     { id: 42, name: "Dovetail" },
     "instagram_story"
   );
+  expect(copyShareText).toHaveBeenCalledWith("https://tinitimeclub.com/p/42");
   expect(recordLocationShare).toHaveBeenCalledWith(
     42,
     "instagram_story",

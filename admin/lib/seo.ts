@@ -37,6 +37,19 @@ export const siteShareImage = {
   alt: "Find your next great Martini — Tini Time Club app previews on a purple background",
 };
 
+export const reviewUrl = (id: string) =>
+  `https://tinitimeclub.com/r/${encodeURIComponent(id)}`;
+
+// Signed storage URLs expire. The photo route rechecks public visibility on each request.
+export function reviewShareImage(
+  review: { id: string; image_public_url: string | null } | undefined,
+  place: string
+) {
+  return review?.image_public_url
+    ? { url: `${reviewUrl(review.id)}/photo`, alt: `Martini at ${place}` }
+    : siteShareImage;
+}
+
 export function createBreadcrumbList(
   items: Array<{ name: string; url: string }>
 ) {

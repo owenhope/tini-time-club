@@ -16,9 +16,6 @@ export const getShareDestinationActions = (): ShareDestinationAction[] => [
   { label: "Copy Link", destination: "copy_link" },
 ];
 
-export const shareMessageWithUrl = (text: string, url: string) =>
-  `${text}\n\n${url}`;
-
 export const whatsappShareUrl = (message: string) =>
   `whatsapp://send?text=${encodeURIComponent(message)}`;
 

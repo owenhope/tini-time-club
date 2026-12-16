@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { siteShareImage } from "@/lib/seo";
+import { reviewShareImage, reviewUrl } from "@/lib/seo";
 import OpenInAppAttempt from "@/components/OpenInAppAttempt";
 import PublicShareHeader from "@/components/PublicShareHeader";
 import ShareStoreLinks from "@/components/ShareStoreLinks";
@@ -13,8 +13,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const PUBLIC_ORIGIN = "https://tinitimeclub.com";
-
 export async function generateMetadata({
   params,
 }: {
@@ -25,7 +23,7 @@ export async function generateMetadata({
   const place = review.location?.name ?? "a Martini spot";
   const username = review.profile?.username ?? "A TTC member";
   const score = reviewOverall(review);
-  const canonicalUrl = `${PUBLIC_ORIGIN}/r/${encodeURIComponent(review.id)}`;
+  const canonicalUrl = reviewUrl(review.id);
   const title =
     score == null
       ? `${username}'s Martini review at ${place}`
@@ -34,9 +32,7 @@ export async function generateMetadata({
     score == null
       ? "Open this Tini Time Club review."
       : `Taste ${review.taste}/5 · Presentation ${review.presentation}/5 on Tini Time Club.`;
-  const image = review.image_public_url
-    ? { url: `${canonicalUrl}/photo`, alt: `Martini at ${place}` }
-    : siteShareImage;
+  const image = reviewShareImage(review, place);
 
   return {
     title,

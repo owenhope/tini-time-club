@@ -7,7 +7,6 @@ import {
   instagramAppUrl,
   messageShareUrl,
   openShareUrl,
-  shareMessageWithUrl,
   whatsappShareUrl,
 } from "@/utils/shareDestinations";
 import { recordLocationShare } from "@/services/shareTrackingService";
@@ -30,15 +29,6 @@ export type LocationShareChannel =
 export const publicLocationUrl = (locationId: string | number) =>
   `${TTC_WEB_ORIGIN.replace(/\/$/, "")}/p/${encodeURIComponent(String(locationId))}`;
 
-export const locationShareText = (location: ShareableLocation) =>
-  `Check out ${location.name} on Tini Time Club.`;
-
-const locationShareMessage = (location: ShareableLocation) =>
-  shareMessageWithUrl(
-    locationShareText(location),
-    publicLocationUrl(location.id)
-  );
-
 const logLocationShare = async (
   location: ShareableLocation,
   channel: LocationShareChannel,
@@ -54,7 +44,7 @@ const logLocationShare = async (
 
 export const shareLocationViaWhatsApp = async (location: ShareableLocation) => {
   const opened = await openShareUrl(
-    whatsappShareUrl(locationShareMessage(location)),
+    whatsappShareUrl(publicLocationUrl(location.id)),
     "WhatsApp unavailable",
     "WhatsApp does not appear to be installed on this device.",
     "WhatsApp location share failed:"
@@ -68,7 +58,7 @@ export const shareLocationViaWhatsApp = async (location: ShareableLocation) => {
 
 export const shareLocationViaMessage = async (location: ShareableLocation) => {
   const opened = await openShareUrl(
-    messageShareUrl(locationShareMessage(location)),
+    messageShareUrl(publicLocationUrl(location.id)),
     "Messages unavailable",
     "Messages could not be opened on this device.",
     "Message location share failed:"
@@ -99,7 +89,7 @@ export const shareLocationViaInstagram = async (
   let copied = false;
 
   try {
-    await copyShareText(locationShareMessage(location));
+    await copyShareText(publicLocationUrl(location.id));
     copied = true;
   } catch (error) {
     warn("Instagram location clipboard handoff failed:", error);
