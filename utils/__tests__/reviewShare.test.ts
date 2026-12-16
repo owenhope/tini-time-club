@@ -1,4 +1,9 @@
-import { logReviewShare, reviewShareText } from "../reviewShare";
+import { Linking, Platform } from "react-native";
+import {
+  logReviewShare,
+  shareReviewViaMessage,
+  shareReviewViaWhatsApp,
+} from "../reviewShare";
 import { supabase } from "@/utils/supabase";
 import { requestPassportReconciliation } from "@/utils/passport-reconciliation-events";
 
@@ -9,7 +14,7 @@ jest.mock("@/services/analyticsService", () => ({
 
 jest.mock("react-native", () => ({
   Alert: {},
-  Linking: {},
+  Linking: { openURL: jest.fn() },
   Platform: { OS: "ios" },
   Share: {},
 }));
@@ -25,27 +30,34 @@ jest.mock("@/utils/passport-reconciliation-events", () => ({
   requestPassportReconciliation: jest.fn(),
 }));
 
-describe("review share text", () => {
-  it("uses only the reviewer's name and club name", () => {
-    expect(
-      reviewShareText({
-        profile: { username: "Owen" },
-        location: { name: "Dovetail" },
-        taste: 4.5,
-        presentation: 5,
-      } as any)
-    ).toBe("Check out Owen's review on Tini Time Club.");
+describe("review sharing", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (supabase.rpc as jest.Mock).mockResolvedValue({ error: null });
   });
 
-  it("has a neutral fallback when the reviewer name is unavailable", () => {
-    expect(reviewShareText({ profile: null } as any)).toBe(
-      "Check out this review on Tini Time Club."
-    );
-  });
+  it.each([
+    ["ios", "sms:&body=", shareReviewViaMessage],
+    ["android", "sms:?body=", shareReviewViaMessage],
+    ["ios", "whatsapp://send?text=", shareReviewViaWhatsApp],
+    ["android", "whatsapp://send?text=", shareReviewViaWhatsApp],
+  ] as const)(
+    "sends only the review link on %s via %s",
+    async (os, prefix, share) => {
+      const platform = jest.replaceProperty(Platform, "OS", os);
+      const review = { id: "42", profile: { username: "Owen" } };
+      try {
+        await share(review);
+        expect(Linking.openURL).toHaveBeenCalledWith(
+          prefix + encodeURIComponent("https://tinitimeclub.com/r/42")
+        );
+      } finally {
+        platform.restore();
+      }
+    }
+  );
 
   it("logs the selected Instagram format through the private RPC", async () => {
-    (supabase.rpc as jest.Mock).mockResolvedValue({ error: null });
-
     await logReviewShare(42, "instagram_story", "previewed");
 
     expect(supabase.rpc).toHaveBeenCalledWith("log_review_share", {

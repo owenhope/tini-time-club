@@ -8,7 +8,6 @@ import {
   copyShareText,
   messageShareUrl,
   openShareUrl,
-  shareMessageWithUrl,
   whatsappShareUrl,
 } from "@/utils/shareDestinations";
 import { requestPassportReconciliation } from "@/utils/passport-reconciliation-events";
@@ -50,17 +49,9 @@ export const logReviewShare = async (
   requestPassportReconciliation();
 };
 
-export const reviewShareText = (review: Review) =>
-  review.profile?.username
-    ? `Check out ${review.profile.username}'s review on Tini Time Club.`
-    : "Check out this review on Tini Time Club.";
-
-const reviewShareMessage = (review: Review) =>
-  shareMessageWithUrl(reviewShareText(review), publicReviewUrl(review.id));
-
-export const shareReviewViaWhatsApp = async (review: Review) => {
+export const shareReviewViaWhatsApp = async (review: Pick<Review, "id">) => {
   const opened = await openShareUrl(
-    whatsappShareUrl(reviewShareMessage(review)),
+    whatsappShareUrl(publicReviewUrl(review.id)),
     "WhatsApp unavailable",
     "WhatsApp does not appear to be installed on this device.",
     "WhatsApp review share failed:"
@@ -72,9 +63,9 @@ export const shareReviewViaWhatsApp = async (review: Review) => {
   );
 };
 
-export const shareReviewViaMessage = async (review: Review) => {
+export const shareReviewViaMessage = async (review: Pick<Review, "id">) => {
   const opened = await openShareUrl(
-    messageShareUrl(reviewShareMessage(review)),
+    messageShareUrl(publicReviewUrl(review.id)),
     "Messages unavailable",
     "Messages could not be opened on this device.",
     "Message review share failed:"
