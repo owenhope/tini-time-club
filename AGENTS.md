@@ -105,6 +105,43 @@ development API when appropriate.
   practical, avoid destructive data changes, and keep authorization/RLS
   behavior explicit.
 
+## Instagram captions
+
+- For Instagram review ads, anchor the logo top-left and the download CTA
+  bottom-right within the placement's usable area. The user approved Meta's
+  safe-area layout on December 10, 2026, superseding literal picture-corner
+  placement for Stories. Check current placement guidance and verify the
+  actual Instagram ad preview before publishing. Export feed at 1440 × 1800
+  and story at 1440 × 2560, rendering text and the original logo directly at
+  output resolution. Use “Download Tini Time Club” with “App Store · Google
+  Play” beneath it; start the review's second sentence on a new line.
+- Preserve generous photo framing; avoid tight crops that enlarge the drink.
+  Choose another original app photo when needed to fill the frame naturally;
+  avoid blurred edge fills.
+  Use the retained review template for review ads and inspect both feed and
+  story exports before delivery.
+
+- For future Instagram review posts, including Metricool drafts and scheduled
+  posts, use this format with blank lines between each paragraph:
+
+  ```text
+  “{Review quote}” — {Reviewer name} on Tini Time Club.
+
+  {Rating}/5 from this reviewer.
+
+  Find your next great martini at tinitimeclub.com.
+
+  #TiniTimeClub #Martini #MartiniLovers
+  ```
+
+- Start with the quote; omit added location headings, venue/location lines,
+  and location hashtags. Use plain reviewer names without an `@` prefix.
+- Preserve the review's wording and actual rating. Use the single reviewer
+  rating line rather than separate taste and presentation scores.
+- Check each caption against this format before scheduling. This template
+  applies to review posts; other post types should also omit added locations
+  unless the user requests them.
+
 ## Git handoff
 
 - Keep commits focused and describe the user-visible or data-contract change.
