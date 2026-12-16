@@ -57,9 +57,7 @@ export const reviewOverall = (review: {
 export const nativeReviewUrl = (reviewId: string | number) =>
   `tini-time-club:///r/${encodeURIComponent(String(reviewId))}`;
 
-export const fetchPublicReview = async (
-  reviewId: string
-): Promise<PublicReview> => {
+const loadVisibleReview = async (reviewId: string) => {
   const { data, error } = await supabaseAdmin()
     .from("reviews")
     .select(
@@ -106,6 +104,25 @@ export const fetchPublicReview = async (
   )
     notFound();
 
+  return review;
+};
+
+// Preview crawlers may request the photo long after the page's signed URL expires.
+export async function fetchPublicReviewPhoto(reviewId: string) {
+  const review = await loadVisibleReview(reviewId);
+  if (!review.image_url) notFound();
+
+  const { data } = await supabaseAdmin()
+    .storage.from("review_images")
+    .download(review.image_url);
+  if (!data) notFound();
+  return data;
+}
+
+export const fetchPublicReview = async (
+  reviewId: string
+): Promise<PublicReview> => {
+  const review = await loadVisibleReview(reviewId);
   const [
     { count: likesCount },
     { count: commentsCount },

@@ -34,7 +34,9 @@ export async function generateMetadata({
     score == null
       ? "Open this Tini Time Club review."
       : `Taste ${review.taste}/5 · Presentation ${review.presentation}/5 on Tini Time Club.`;
-  const image = siteShareImage.url;
+  const image = review.image_public_url
+    ? { url: `${canonicalUrl}/photo`, alt: `Martini at ${place}` }
+    : siteShareImage;
 
   return {
     title,
@@ -48,20 +50,13 @@ export async function generateMetadata({
       url: canonicalUrl,
       siteName: "Tini Time Club",
       type: "article",
-      images: [
-        {
-          url: image,
-          width: 1200,
-          height: 630,
-          alt: siteShareImage.alt,
-        },
-      ],
+      images: [image],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [image],
+      images: [image.url],
     },
     other: {
       "al:ios:url": nativeReviewUrl(review.id),
